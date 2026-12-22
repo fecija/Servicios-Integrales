@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, MapPin, BookOpen, FileText, HardHat, Repeat, Receipt, Wallet, UserCog, ShoppingCart, Building2,
-  BarChart3, Settings, ShieldCheck, Search, LogOut, Menu, Truck,
+  BarChart3, Settings, ShieldCheck, Search, LogOut, Menu, Truck, KeyRound,
 } from "lucide-react";
+import { ProfileDialog } from "@/components/ProfileDialog";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { StatusBadge } from "@/components/common";
@@ -73,6 +74,7 @@ function GlobalSearch() {
 export default function Layout() {
   const { user, signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  const [profile, setProfile] = useState(false);
   return (
     <div className="min-h-screen bg-[#f4f6f9] text-slate-800">
       <aside className={`fixed inset-y-0 left-0 z-40 w-[240px] bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}>
@@ -98,15 +100,19 @@ export default function Layout() {
           ))}
         </nav>
         <div className="border-t border-slate-200 px-4 py-3 flex items-center justify-between">
-          <div className="min-w-0">
+          <button data-testid="profile-button" onClick={() => setProfile(true)} title="Mi perfil y contraseña" className="min-w-0 text-left rounded-md -mx-1 px-1 py-0.5 hover:bg-slate-100">
             <div className="text-[13px] font-medium truncate" data-testid="current-user-name">{user?.nombre}</div>
             <StatusBadge s={user?.rol} testid="current-user-role" />
-          </div>
+          </button>
+          <button data-testid="profile-password-button" onClick={() => setProfile(true)} title="Cambiar contraseña" className="ml-auto p-2 rounded-md text-slate-500 hover:bg-slate-100">
+            <KeyRound className="h-4 w-4" />
+          </button>
           <button data-testid="logout-button" onClick={signOut} title="Cerrar sesión" className="p-2 rounded-md text-slate-500 hover:bg-slate-100">
             <LogOut className="h-4 w-4" />
           </button>
         </div>
       </aside>
+      <ProfileDialog open={profile} onOpenChange={setProfile} />
       {open && <div className="fixed inset-0 z-30 bg-black/20 lg:hidden" onClick={() => setOpen(false)} />}
       <div className="lg:pl-[240px]">
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 backdrop-blur px-5 h-14">
