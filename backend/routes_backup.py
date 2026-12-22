@@ -119,15 +119,19 @@ async def restore(bid: str, data: dict = Body(...), user: dict = Depends(is_admi
     if not res["ok"]:
         raise HTTPException(400, "La copia no supera la verificación de integridad: " + "; ".join(res["errores"]))
     previa = await create_backup("pre_restauracion", user, f"Antes de restaurar {c['archivo']}")
+    await restore_zip(path, res, user)
+    await log_evento("restauracion_copia", f"Restaurada {c['archivo']} (copia previa {previa['archivo']})", user)
+    await audit(user, "restauracion", "sistema", bid, c["archivo"])
+    return {"ok": True, "copia_previa": previa["archivo"]}
+
+
+async def restore_zip(path: Path, res: dict, user: dict | None):
     with zipfile.ZipFile(path) as z:
         for coll in res["colecciones"]:
             docs = json_util.loads(z.read(f"db/{coll}.json"))
             await db[coll].delete_many({})
             if docs:
                 await db[coll].insert_many(docs)
-    await log_evento("restauracion_copia", f"Restaurada {c['archivo']} (copia previa {previa['archivo']})", user)
-    await audit(user, "restauracion", "sistema", bid, c["archivo"])
-    return {"ok": True, "copia_previa": previa["archivo"]}
 
 
 async def auto_backup_loop():

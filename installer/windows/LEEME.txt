@@ -1,0 +1,71 @@
+GESTIÓN INTEGRAL - INSTALACIÓN EN WINDOWS
+==========================================
+
+Requisitos: Windows 10 u 11 de 64 bits y un usuario con permisos de administrador.
+Una vez instalada, la aplicación funciona SIN Internet. Todo queda en este ordenador.
+
+
+1. INSTALAR (primera vez)
+-------------------------
+1. Descomprima el archivo .zip en cualquier carpeta (por ejemplo, el Escritorio).
+2. Haga doble clic en INSTALAR.bat y acepte el aviso de permisos de Windows.
+3. El instalador:
+   - instala Python 3.11 y la base de datos MongoDB Community si no están instalados
+     (los descarga una sola vez de Internet, o los toma de la carpeta "requisitos");
+   - copia el programa en C:\GestionIntegral;
+   - crea el acceso directo "Gestión Integral" en el escritorio y en el menú Inicio;
+   - abre la aplicación en el navegador (http://localhost:8765).
+4. La primera vez verá la pantalla "Configuración inicial": cree su usuario administrador.
+
+Instalación sin ninguna conexión a Internet:
+   Copie en la carpeta "requisitos" el instalador de Python 3.11 (python-3.11.x-amd64.exe),
+   el de MongoDB Community Server (mongodb-windows-x86_64-*.msi) y la carpeta "wheels"
+   preparada con scripts\descargar_requisitos.ps1 en un equipo con Internet.
+
+
+2. USO DIARIO
+-------------
+- Doble clic en "Gestión Integral" en el escritorio. Se abre el navegador con la aplicación.
+- Puede cerrar el navegador cuando quiera; el programa sigue en segundo plano.
+- Para detenerlo del todo: menú Inicio > Gestión Integral > Detener Gestión Integral.
+
+
+3. DÓNDE ESTÁN LOS DATOS
+------------------------
+- Base de datos: servicio MongoDB de Windows (base "gestion_integral").
+- Copias de seguridad: C:\GestionIntegral\datos\backups (o la carpeta que elija en
+  la aplicación: Usuarios y copias > Copias de seguridad). Se recomienda una carpeta
+  en un disco externo o en una unidad de red.
+- Registros técnicos: C:\GestionIntegral\registros
+- Configuración: C:\GestionIntegral\app\backend\.env (no la borre: contiene la clave de sesión).
+
+
+4. COPIAS DE SEGURIDAD
+----------------------
+- Automática: una al día (si el ordenador estaba apagado, al arrancar la aplicación).
+- Manual: botón "Crear copia ahora" en Usuarios y copias.
+- Antes de cada actualización y de cada restauración se hace una copia obligatoria.
+- Cada copia incluye la base de datos, los adjuntos y los PDF emitidos, con huellas SHA-256
+  para comprobar su integridad.
+
+
+5. ACTUALIZAR A UNA VERSIÓN NUEVA
+---------------------------------
+1. Descomprima el nuevo paquete.
+2. Doble clic en ACTUALIZAR.bat.
+   El actualizador detiene la aplicación, hace una copia de seguridad, sustituye el programa
+   y conserva todos sus datos y su configuración.
+
+
+6. RECUPERAR UNA COPIA
+----------------------
+- Normalmente: dentro de la aplicación, Usuarios y copias > Copias de seguridad > Restaurar.
+- Si no puede entrar, o en un ordenador nuevo: instale la aplicación y use
+  menú Inicio > Gestión Integral > Recuperar una copia de seguridad (admite un .zip de un disco externo).
+
+
+7. FUTURA RED LOCAL
+-------------------
+Hoy la aplicación solo atiende a este ordenador (127.0.0.1). Para usarla desde otros equipos
+de la oficina bastaría con permitir el acceso por red y abrir el puerto en el cortafuegos;
+no requiere cambiar la base de datos.

@@ -44,6 +44,13 @@ Gerente/administrador (todo), administrativo (introducción de datos), consulta 
 - Frontend pages/Informes.jsx con pestañas, selector de meses o fechas, comparativa entre periodos, gráfico mensual.
 - IMPORTANTE: el usuario ya usa la vista previa con datos reales (usuario f.ecija, empresa "Vida Nueva"). Las pruebas de Fase 4 se hicieron en una base temporal en proceso (gi_tmp_informes_test, eliminada) y UI con respuestas simuladas; NO escribir datos de prueba en la base real.
 
+## Implemented (2026-12-22) – Fase 5 Instalador Windows
+- backend/server.py sirve la interfaz compilada si existe FRONTEND_BUILD (modo local, un único proceso en http://localhost:8765).
+- backend/herramientas.py: copia | listar | verificar | restaurar <zip> (con copia previa obligatoria); routes_backup.restore_zip reutilizable.
+- installer/windows: INSTALAR.bat, ACTUALIZAR.bat, scripts/instalar.ps1 (Python 3.11 + MongoDB por winget o desde carpeta requisitos, venv, .env con secreto aleatorio, accesos directos escritorio/menú Inicio, copia previa en actualizaciones), iniciar.vbs/iniciar.ps1, detener.ps1, recuperar.ps1, descargar_requisitos.ps1, LEEME.txt, requirements-local.txt (incluye tzdata), VERSION.
+- installer/crear_paquete.sh: compila la interfaz sin scripts externos (index.local.html, API relativa /api) y genera installer/dist/GestionIntegral-Windows-<ver>.zip. Copia de descarga en frontend/public/descargas/.
+- Verificado en Linux (base temporal): servir interfaz, rutas SPA, API, copia y restauración por herramienta. NO probado en un Windows real.
+
 ## Prioritized backlog
 - P0: Fase 3 Personal (fichas, costes, SS, asignación exclusiva/compartida/no imputada, cierre mensual, datos sensibles).
 - P0: Fase 4 Informes (trabajo, lugar, general A–F, personal, cobros, comparativas, PDF/Excel).

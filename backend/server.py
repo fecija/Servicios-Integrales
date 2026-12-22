@@ -83,3 +83,20 @@ async def shutdown():
         with suppress(asyncio.CancelledError):
             await t
     client.close()
+
+
+FRONTEND_BUILD = os.environ.get("FRONTEND_BUILD")
+if FRONTEND_BUILD and os.path.isdir(FRONTEND_BUILD):
+    from pathlib import Path
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+    _root = Path(FRONTEND_BUILD).resolve()
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa(full_path: str):
+        if full_path.startswith("api/") or full_path == "api":
+            raise HTTPException(404, "No encontrado")
+        f = (_root / full_path).resolve()
+        if full_path and f.is_file() and _root in f.parents:
+            return FileResponse(f)
+        return FileResponse(_root / "index.html", headers={"Cache-Control": "no-cache"})
