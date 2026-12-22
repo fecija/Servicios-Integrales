@@ -37,6 +37,13 @@ Gerente/administrador (todo), administrativo (introducción de datos), consulta 
 - Integración: personal imputado en economía del trabajo; panel con personal de explotación y CENTRAL en gastos generales.
 - Testing iteración 2: 16/16 backend; corregidos meses no generados, carrera de respuestas en listas e importes no numéricos/negativos.
 
+## Implemented (2026-12-22) – Fase 4 Informes
+- routes_informes.py: /api/informes/{general|trabajos|lugares|clientes|servicios|mensual} por periodo (fechas), export /api/informes/export/{tipo}?formato=pdf|xlsx (también cobros y personal).
+- General A–F (personal contado una vez, CENTRAL en E) + bloque de tesorería separado (cobrado, pendiente, gastos pagados/pendientes).
+- Lugar: continuados vs puntuales, personal vía lugar/contrato/trabajo del lugar.
+- Frontend pages/Informes.jsx con pestañas, selector de meses o fechas, comparativa entre periodos, gráfico mensual.
+- IMPORTANTE: el usuario ya usa la vista previa con datos reales (usuario f.ecija, empresa "Vida Nueva"). Las pruebas de Fase 4 se hicieron en una base temporal en proceso (gi_tmp_informes_test, eliminada) y UI con respuestas simuladas; NO escribir datos de prueba en la base real.
+
 ## Prioritized backlog
 - P0: Fase 3 Personal (fichas, costes, SS, asignación exclusiva/compartida/no imputada, cierre mensual, datos sensibles).
 - P0: Fase 4 Informes (trabajo, lugar, general A–F, personal, cobros, comparativas, PDF/Excel).

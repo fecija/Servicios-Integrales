@@ -19,16 +19,7 @@ import GastosPage from "@/pages/Gastos";
 import Configuracion from "@/pages/Configuracion";
 import Sistema from "@/pages/Sistema";
 import PersonalPage from "@/pages/Personal";
-import { PageHeader, Card } from "@/components/common";
-
-const Proximamente = ({ title, fase, items }) => (
-  <div className="fade-in">
-    <PageHeader title={title} subtitle={`Se desarrollará en la ${fase}, tras validar las fases 1 y 2.`} />
-    <Card title="Contenido previsto" testid="proximamente-card">
-      <ul className="list-disc pl-5 text-[13px] text-slate-600 space-y-1">{items.map((i) => <li key={i}>{i}</li>)}</ul>
-    </Card>
-  </div>
-);
+import Informes from "@/pages/Informes";
 
 function Protected({ children }) {
   const { user, loading } = useAuth();
@@ -60,7 +51,7 @@ export default function App() {
             <Route path="gastos" element={<GastosPage ambito="explotacion" />} />
             <Route path="central" element={<GastosPage key="central" ambito="central" />} />
             <Route path="personal" element={<PersonalPage />} />
-            <Route path="informes" element={<Proximamente title="Informes" fase="Fase 4" items={["Informe por presupuesto, obra o trabajo", "Informe por lugar de trabajo (continuados y puntuales por separado)", "Informe general de empresa (estructura A–F)", "Informes de personal, cobros y saldos", "Comparativas entre periodos", "Exportación a PDF y Excel"]} />} />
+            <Route path="informes" element={<Informes />} />
             <Route path="configuracion" element={<Configuracion />} />
             <Route path="sistema" element={<Sistema />} />
             <Route path="*" element={<Navigate to="/" replace />} />

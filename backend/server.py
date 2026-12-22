@@ -13,6 +13,7 @@ import routes_facturas
 import routes_gastos
 import routes_backup
 import routes_personal
+import routes_informes
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ async def ensure_indexes():
 
 
 app = FastAPI(title="Gestión Integral")
-for r in (routes_auth, routes_master, routes_docs, routes_facturas, routes_gastos, routes_backup, routes_personal):
+for r in (routes_auth, routes_master, routes_docs, routes_facturas, routes_gastos, routes_backup, routes_personal, routes_informes):
     app.include_router(r.router)
 
 
