@@ -2,7 +2,7 @@ import re
 from datetime import date
 from calendar import monthrange
 from fastapi import APIRouter, Depends, HTTPException, Body
-from core import db, new_id, now_iso, current_user, can_write, is_admin, audit, r2
+from core import db, new_id, now_iso, today, current_user, can_write, is_admin, audit, r2
 
 router = APIRouter(prefix="/api/personal")
 
@@ -135,8 +135,18 @@ async def _payload(data: dict) -> dict:
     if t.get("fecha_baja") and t["fecha_baja"] < t["fecha_alta"]:
         raise HTTPException(400, "La fecha de baja es anterior a la de alta")
     for k in ("salario_bruto", "complementos", "otros_conceptos"):
-        t[k] = r2(t.get(k))
-    t["ss_porcentaje"] = None if t.get("ss_porcentaje") in (None, "") else float(t["ss_porcentaje"])
+        try:
+            t[k] = r2(t.get(k))
+        except (TypeError, ValueError):
+            raise HTTPException(400, f"Importe no válido en {k}")
+        if t[k] < 0:
+            raise HTTPException(400, f"El importe de {k} no puede ser negativo")
+    try:
+        t["ss_porcentaje"] = None if t.get("ss_porcentaje") in (None, "") else float(t["ss_porcentaje"])
+        for a in t.get("asignaciones") or []:
+            a["valor"] = float(a.get("valor") or 0)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Porcentaje o importe no válido")
     t["nif"] = (t.get("nif") or "").upper().strip()
     t["activo"] = t.get("activo") is not False and not t.get("fecha_baja")
     coste = coste_base(t, {}, await _ss_default())["coste_total"]
@@ -284,11 +294,27 @@ async def list_cierres(user: dict = Depends(need_sensitive)):
     return await db.cierres_personal.find({}, {"_id": 0}).sort("periodo", -1).to_list(500)
 
 
+async def ensure_open_months(desde: str | None = None, hasta: str | None = None):
+    first = await db.trabajadores.find_one({}, sort=[("fecha_alta", 1)])
+    if not first:
+        return
+    start = max(first["fecha_alta"][:7], desde or "0000-00")
+    end = min(today()[:7], hasta or "9999-99")
+    cerrados = {c["periodo"] for c in await db.cierres_personal.find({"estado": "cerrado"}, {"periodo": 1}).to_list(1000)}
+    y, m = map(int, start.split("-"))
+    while f"{y}-{m:02d}" <= end:
+        p = f"{y}-{m:02d}"
+        if p not in cerrados:
+            await _refresh(p)
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+
+
 # ---------------- Informe de personal ----------------
 @router.get("/informe")
 async def informe(desde: str, hasta: str, user: dict = Depends(need_sensitive)):
     _check_periodo(desde)
     _check_periodo(hasta)
+    await ensure_open_months(desde, hasta)
     lineas = await db.costes_mensuales.find({"periodo": {"$gte": desde, "$lte": hasta}}, {"_id": 0}).sort("periodo", 1).to_list(50000)
     abiertos = sorted({x["periodo"] for x in lineas if x["estado"] != "cerrado"})
     keys = ("salario_bruto", "complementos", "horas_extra_importe", "otros_conceptos", "base", "ss_importe", "coste_total", "imputado", "no_imputado")
@@ -334,6 +360,7 @@ async def personal_imputado(destino_tipo: str, destino_id: str) -> float:
 
 
 async def personal_periodo(desde: str, hasta: str) -> dict:
+    await ensure_open_months(desde[:7], hasta[:7])
     lineas = await db.costes_mensuales.find({"periodo": {"$gte": desde[:7], "$lte": hasta[:7]}}, {"_id": 0, "ambito": 1, "coste_total": 1}).to_list(50000)
     return {"explotacion": r2(sum(x["coste_total"] for x in lineas if x["ambito"] == "explotacion")),
             "central": r2(sum(x["coste_total"] for x in lineas if x["ambito"] == "central"))}

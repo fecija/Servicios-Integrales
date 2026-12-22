@@ -148,6 +148,8 @@ async def _new_trabajo(data: dict, user: dict) -> dict:
 @router.get("/trabajos")
 async def list_trabajos(estado: str = "", cliente_id: str = "", lugar_id: str = "", user: dict = Depends(current_user)):
     f = {k: v for k, v in (("estado", estado), ("cliente_id", cliente_id), ("lugar_id", lugar_id)) if v}
+    from routes_personal import ensure_open_months
+    await ensure_open_months()
     items = await db.trabajos.find(f, {"_id": 0}).sort("creado", -1).to_list(5000)
     for t in items:
         t["economia"] = await economia_trabajo(t)
@@ -164,6 +166,8 @@ async def get_trabajo(tid: str, user: dict = Depends(current_user)):
     t = await db.trabajos.find_one({"id": tid}, {"_id": 0})
     if not t:
         raise HTTPException(404, "No encontrado")
+    from routes_personal import ensure_open_months
+    await ensure_open_months()
     t["economia"] = await economia_trabajo(t)
     t["facturas"] = await db.facturas.find({"trabajo_id": tid}, {"_id": 0, "lineas": 0}).sort("creado", -1).to_list(500)
     t["gastos"] = await db.gastos.find({"trabajo_id": tid, "anulado": {"$ne": True}}, {"_id": 0}).sort("fecha", -1).to_list(2000)

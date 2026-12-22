@@ -1,0 +1,47 @@
+{
+  "summary": "Iteration 2 tested PHASE 3 PERSONAL on the backend (new pytest suite, 16/16 passing) and the UI (Playwright as admin and as an editor without the sensitive-data flag). Everything in the review request works: cost formula, general SS % vs worker SS override, exclusiva/compartida/sin_imputar, the >100% and €-over-cost checks (400 with a toast), CENTRAL rejection, alta/baja month filtering, month variables changing only that month, close with a frozen snapshot, admin-only reopen with motivo, informe, 403 for users without the flag plus the no-access UI, trabajo 'Personal imputado' and the dashboard KPI. Two important defects remain: (1) monthly costs are lazy. They exist only for months someone has opened in 'Costes mensuales', so the informe, trabajo economía and dashboard leave out or understate other months. (2) An out-of-order response race in useList shows the Informe for the wrong range.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "/api/personal/informe, /api/dashboard (personal_periodo), trabajo economía (personal_imputado)", "issue": "costes_mensuales lines are only created or refreshed inside GET /api/personal/periodos/{p} (_refresh). Months nobody has opened in the Costes tab have no lines. Repro: TEST_Ana has alta 2026-01-01, but the informe for 2026-01..2026-12 returns only 2026-12. The dashboard for 2027-07 shows personal 0. TEST obra 'Personal imputado' counts only Dec (1.262,40). Open months also keep stale amounts: after a salary change, an open month that is not revisited keeps the old salary in the informe and economía. Fix: call _refresh for each open period inside informe/personal_periodo/personal_imputado, or compute open months on the fly, or materialize lines when a worker is saved.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST/PUT /api/personal/trabajadores, PUT /api/personal/periodos/{p}/lineas/{tid}", "issue": "Non-numeric numbers (e.g. salario_bruto='abc' or valor='abc') cause float() ValueError → 500. They should return 400."},
+      {"endpoint": "POST /api/personal/trabajadores", "issue": "Negative salario_bruto/complementos are accepted by validation and give a confusing error ('Las asignaciones (0.00 €) superan el coste total estimado (-657.50 €)'). Reject negative amounts explicitly."},
+      {"endpoint": "tipo_asignacion()", "issue": "A single destination below 100% (e.g. TEST_Ana 60% to one trabajo) is labelled 'compartida', and so is a single destination of fixed € equal to the whole cost. Check this matches the business definition (shared = several destinations)."},
+      {"endpoint": "/api/personal/trabajadores", "issue": "There is no DELETE endpoint for workers, so test or wrongly created workers cannot be removed (only given a fecha_baja). Decide whether this is intended."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "useList (components/common.jsx) used by InformePersonal and CostesMensuales", "issue": "Race condition: no guard against stale or out-of-order responses. Changing desde and then hasta quickly fires 3 requests, and a slower earlier response overwrote the last one. The UI showed 'March 2027 – June 2027' with data for 2026-01..2026-12. useList also has no .catch, so a 400 (e.g. a cleared month input → periodo '') or 403 is an unhandled promise rejection with no error state.", "selector": "[data-testid=inf-pers-resumen]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trabajador dialog", "issues": ["Fecha de alta/baja use the browser's native date picker (mm/dd/yyyy in en locale) instead of a shadcn calendar / es-ES format", "SS % values show as '31.5' instead of es-ES '31,5'"]},
+      {"screen": "Sistema user dialog", "issues": ["The 'Acceso a datos sensibles' checkbox has no data-testid (suggest user-sensible-checkbox)"]},
+      {"screen": "Dashboard chart", "issues": ["'Evolución últimos 12 meses' does not include personal costs in Gastos (please check whether that is intended)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_personal.py", "/app/test_reports/pytest/pytest_personal.xml"],
+  "action_items": [
+    "HIGH: Make personal costs independent of opening the Costes tab. Refresh or compute open periods inside informe, personal_periodo (dashboard) and personal_imputado (trabajo economía), or materialize lines for all months from fecha_alta whenever a worker is saved.",
+    "HIGH: Add a stale-response guard to useList (an ignore flag or AbortController in the useEffect cleanup) and add error handling (.catch with a toast/error state).",
+    "Return 400 instead of 500 for non-numeric amounts, and reject negative salary/complementos.",
+    "Add data-testid to the 'Acceso a datos sensibles' checkbox.",
+    "Optional: use a shadcn date picker in es-ES format in the worker dialog; format the SS % with a comma."
+  ],
+  "critical_code_review_comments": [
+    "GET /api/personal/periodos/{p} has write side effects: it inserts and updates costes_mensuales and deletes borrador lines. Every other aggregation depends on these side effects (root cause of the HIGH issue).",
+    "_refresh runs one find_one per worker (N+1). That is acceptable at this scale but could be batched.",
+    "Reopening a month discards the snapshot on the next GET, because lines are recomputed from the current worker card (the only remaining record is the audit). Keep the pre-reopen snapshot in cierres_personal.reaperturas if history matters.",
+    "personal_imputado sums all months, including open or provisional ones, and has no date filter. Fine for the trabajo total, but document it."
+  ],
+  "updated_files": ["/app/backend/tests/test_personal.py"],
+  "success_rate": {"backend": "100% (16/16 pytest) – 1 HIGH design defect found via exploratory checks", "frontend": "~90% (all requested flows work; Informe race bug)"},
+  "test_credentials": "admin / Admin1234!. Created editor users test_pers_ed_<suffix> and test_ui_pers_1532 (password Test1234!), both deactivated.",
+  "seed_data_creation": "Created TEST workers, 3 TEST trabajos (T2026-0002..0004), costes lines for 2027-02..2027-06 and cierres 2027-03/2027-06. All were removed by id at the end (this leaves a gap in trabajo numbering; the next trabajo is T2026-0005). Smoke data (TEST_Ana, TEST_Luis, TEST obra, the closed 2026-12) was left untouched. Each run of test_personal.py creates workers and trabajos that cannot be deleted through the API.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> pytest tests/test_personal.py -n 0 -p no:randomly. Tests are ordered with shared state in ST and use months 2027-02..2027-06 with a random suffix. After the lazy-materialization fix, add a test: create a worker with alta months ago, do not open those months, and check that the informe/dashboard/economía include them. Also retest the Informe by changing desde and hasta quickly.",
+  "rca of the issue": "Lazy costs: routes_personal._refresh(p) is called only from get_periodo and cerrar. informe/personal_periodo/personal_imputado read costes_mensuales directly, so months without a GET have no lines, and open months keep values from their last GET. Repro: GET /api/personal/informe?desde=2026-01&hasta=2026-12 returns por_mes [2026-12] although TEST_Ana has been active since 2026-01. Informe race: useList's useEffect starts api.get on each path change without cancelling earlier requests, so whichever response arrives last wins."
+}

@@ -30,6 +30,13 @@ Gerente/administrador (todo), administrativo (introducción de datos), consulta 
 - Copias: manual, automática diaria, verificación, restauración con copia previa y aviso.
 - Testing agent iteración 1: backend 90%→ corregido regex; frontend ~92%.
 
+## Implemented (2026-12-22) – Fase 3 Personal
+- routes_personal.py: trabajadores (ámbito EXPLOTACIÓN/CENTRAL, salario, complementos, otros, % SS propio), asignaciones exclusiva/compartida/sin imputar validadas (≤100 %, ≤ coste), CENTRAL sin asignaciones.
+- Costes mensuales: líneas por trabajador y mes con HE, otros variables y % SS del periodo; meses abiertos se recalculan automáticamente; cierre congela copia histórica; reapertura solo admin con motivo (auditada).
+- Informe de personal (por trabajador, mes, destino, no imputado, CENTRAL). Acceso restringido a admin o usuarios con "datos sensibles".
+- Integración: personal imputado en economía del trabajo; panel con personal de explotación y CENTRAL en gastos generales.
+- Testing iteración 2: 16/16 backend; corregidos meses no generados, carrera de respuestas en listas e importes no numéricos/negativos.
+
 ## Prioritized backlog
 - P0: Fase 3 Personal (fichas, costes, SS, asignación exclusiva/compartida/no imputada, cierre mensual, datos sensibles).
 - P0: Fase 4 Informes (trabajo, lugar, general A–F, personal, cobros, comparativas, PDF/Excel).

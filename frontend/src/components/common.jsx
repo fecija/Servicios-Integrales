@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -123,7 +123,11 @@ export function ReasonDialog({ open, onOpenChange, title, description, onConfirm
 
 export function useList(path, deps = []) {
   const [data, setData] = useState(null);
-  const load = () => api.get(path).then((r) => setData(r.data));
+  const seq = useRef(0);
+  const load = () => {
+    const n = ++seq.current;
+    return api.get(path).then((r) => { if (n === seq.current) setData(r.data); }).catch(() => { if (n === seq.current) setData(null); });
+  };
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
