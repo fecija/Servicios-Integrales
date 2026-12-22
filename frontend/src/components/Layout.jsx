@@ -76,7 +76,7 @@ export default function Layout() {
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(false);
   return (
-    <div className="min-h-screen bg-[#f4f6f9] text-slate-800">
+    <div className="app-shell min-h-screen bg-[#f4f6f9] text-slate-800">
       <aside className={`fixed inset-y-0 left-0 z-40 w-[240px] bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}>
         <div className="px-5 py-4 border-b border-slate-200">
           <div className="text-[15px] font-semibold text-[#1e3a5f] tracking-tight">Gestión Integral</div>

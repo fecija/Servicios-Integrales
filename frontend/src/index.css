@@ -48,3 +48,24 @@ body {
 
 .fade-in { animation: fadeIn .25s ease-out both; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+
+/* Tema "contraste reforzado" (propuesta A) */
+.app-shell { background: #cfd6df; }
+.app-shell aside { background: #132a46; border-color: #0b1a2e; }
+.app-shell aside * { color: #c9d4e2; border-color: #22406a; }
+.app-shell aside > div:first-child *:first-child,
+.app-shell aside [data-testid="current-user-name"] { color: #ffffff; }
+.app-shell aside a[href]:hover, .app-shell aside button:hover { background: #1d3a5e; color: #ffffff; }
+.app-shell aside a[aria-current="page"] { background: #2f5d91; font-weight: 600; }
+.app-shell aside a[aria-current="page"], .app-shell aside a[aria-current="page"] * { color: #ffffff; }
+.app-shell aside [data-testid="current-user-role"] { background: #2f5d91; color: #ffffff; border-color: #2f5d91; }
+.app-shell header { background: #ffffff; border-color: #9aa8ba; box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+.app-shell main section.rounded-md, .app-shell main .rounded-md.border { border-color: #8796aa; box-shadow: 0 1px 2px rgba(15, 23, 42, .10); }
+.app-shell main section > div.border-b { background: #e3e9f1; border-color: #a9b6c7; }
+.app-shell main section > div.border-b h2 { color: #0f2440; font-weight: 700; }
+.app-shell main thead th { background: #dfe6ee; color: #1e293b; font-weight: 600; }
+.app-shell main td { border-color: #c5cfdb; }
+.app-shell main .text-slate-500 { color: #3f4d60; }
+.app-shell main .text-slate-400 { color: #56657a; }
+.app-shell main .text-slate-800, .app-shell main .text-slate-900 { color: #0b1526; }
