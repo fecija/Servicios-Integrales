@@ -25,11 +25,11 @@ export const errMsg = (e) => {
   return d || e?.message || "Error inesperado";
 };
 
-const nf = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nf = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 export const eur = (x) => `${nf.format(Number(x || 0))} €`;
 export const fdate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—");
 export const fdatetime = (iso) => (iso ? new Date(iso).toLocaleString("es-ES") : "—");
-export const todayISO = () => new Date().toISOString().slice(0, 10);
+export const todayISO = () => new Date().toLocaleDateString("sv-SE");
 
 export const monthRange = (ym) => {
   const [y, m] = ym.split("-").map(Number);

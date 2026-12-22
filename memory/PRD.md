@@ -1,19 +1,40 @@
 # PRD – Gestión de Servicios Integrales
 
 ## Original problem statement
-Especificación funcional completa (ver primer mensaje del usuario): app de gestión para empresa de servicios integrales (reformas, instalaciones, mantenimiento, conserjería, jardinería, limpieza). Clientes, lugares de trabajo, catálogo, presupuestos, trabajos, facturación (normativa española / Veri*Factu), contratos recurrentes, cobros, gastos, CENTRAL, personal y costes, informes de rentabilidad, usuarios/permisos, copias de seguridad. Funcionamiento 100% local en un ordenador, offline. "No comenzar a programar hasta que la propuesta haya sido revisada y aprobada."
+Especificación funcional completa del usuario (primer mensaje): aplicación de gestión para empresa de servicios integrales (reformas, instalaciones, mantenimiento, conserjería, jardinería, limpieza) a comunidades, empresas y particulares. Clientes, lugares de trabajo, catálogo, presupuestos, trabajos/obras, facturación conforme a la normativa española (Veri*Factu), contratos recurrentes, cobros, gastos de explotación, CENTRAL, personal y costes, informes de rentabilidad (por trabajo, por lugar, general A–F), usuarios/permisos, copias de seguridad. Funcionamiento 100% local en un único ordenador, offline, acceso directo de escritorio, navegador local. "No comenzar a programar hasta que la propuesta haya sido revisada y aprobada."
 
 ## Decisiones del usuario
-- 2026-12-22: Windows; registro SIF ya y envío AEAT después; SS % global (ahora: con excepción por trabajador y periodo); primera entrega Fases 1 y 2; sin datos de ejemplo.
-- 2026-12-22 (revisión): personal EXPLOTACIÓN / CENTRAL con clasificación histórica mensual; snapshot mensual de costes y asignaciones; borradores sin número; facturas emitidas inmodificables; distinguir VERI*FACTU / NO VERI*FACTU; exento vs 0 %; informes separan resultado, facturado, cobrado, pendiente, gastos pagados/pendientes; IVA no deducible = coste; copias diarias + manuales + previas a actualización/restauración, con verificación de integridad.
+- Windows; MongoDB (aprobado tras comparar con SQLite); modalidad VERI*FACTU; envío AEAT en fase posterior; SS % general con excepción por trabajador y periodo; sin datos de ejemplo.
+- Personal EXPLOTACIÓN / CENTRAL con clasificación histórica mensual; snapshot mensual de costes y asignaciones.
+- Borradores sin número; emitidas inmodificables; rectificativas/anulaciones con trazabilidad.
+- Gastos: introducir total; exento ≠ 0 %; IVA no deducible = coste.
+- Copias diarias + manuales + previas a actualización/restauración, con verificación.
 
-## Architecture (propuesta)
-React (build estático) + FastAPI + MongoDB Community local (Windows). Auth local bcrypt+JWT. ReportLab/openpyxl. Adjuntos y copias en disco local. SQLite valorada; recomendación: MongoDB (ver respuesta).
+## Architecture
+React (CRA) + FastAPI + MongoDB. Backend modules: core.py (db, auth JWT local, numeración, cálculo líneas), verifactu.py (huella SHA-256 alta/anulación según Orden HAC/1177/2024, QR, eventos encadenados, verificación), routes_auth, routes_master (maestros, empresa, logo, series, buscar, auditoría), routes_docs (presupuestos, trabajos, contratos, propuestas), routes_facturas (facturas, emitir, rectificar, anular, PDF, SIF, cobros, saldos), routes_gastos (gastos, adjuntos, dashboard), routes_backup (ZIP con manifest SHA-256, auto diaria, verificar, restaurar). Archivos (logo, PDFs emitidos, justificantes) guardados en Mongo `archivos` → incluidos en copias. Copias en DATA_DIR/backups o carpeta configurable.
 
-## Status
-- 2026-12-22: Propuesta revisada presentada. PENDIENTE DE APROBACIÓN. Sin código escrito.
+## User personas
+Gerente/administrador (todo), administrativo (introducción de datos), consulta (solo lectura).
 
-## Backlog
-- P0: Fase 1 + Fase 2 (facturación con registro SIF completo, contratos, cobros, gastos, CENTRAL)
-- P1: Fase 3 personal; Fase 4 informes + PDF/Excel
-- P2: Fase 5 instalador Windows; envío VERI*FACTU / firma NO VERI*FACTU con certificado
+## Implemented (2026-12-22) – Fases 1 y 2
+- Setup inicial (admin + empresa), login local, usuarios y perfiles, auditoría.
+- Configuración empresa, logo, tipos IVA, % SS, series configurables.
+- Clientes (contactos, ficha 360°), lugares, catálogo, proveedores.
+- Presupuestos con estados, PDF, convertir en trabajo / factura, trazabilidad.
+- Trabajos con economía (presupuestado, facturado, cobrado, gastos, resultado, margen).
+- Facturación: borradores, emisión con número correlativo, registro VERI*FACTU encadenado, QR, PDF conservado, rectificativas R1–R4 (I/S), anulación con registro, verificación de integridad, exportación, registro de eventos.
+- Contratos recurrentes + propuestas de factura periódica (borrador, nunca automática).
+- Cobros parciales/múltiples, exceso con confirmación (saldo a favor), anulación, antigüedad 1-30/31-60/61-90/>90, por cliente, del periodo.
+- Gastos de explotación y CENTRAL con cálculo de IVA, deducibilidad, ISP, imputación, estado de pago, justificantes.
+- Panel principal con KPIs y evolución 12 meses.
+- Copias: manual, automática diaria, verificación, restauración con copia previa y aviso.
+- Testing agent iteración 1: backend 90%→ corregido regex; frontend ~92%.
+
+## Prioritized backlog
+- P0: Fase 3 Personal (fichas, costes, SS, asignación exclusiva/compartida/no imputada, cierre mensual, datos sensibles).
+- P0: Fase 4 Informes (trabajo, lugar, general A–F, personal, cobros, comparativas, PDF/Excel).
+- P1: Reembolso/compensación de abonos de rectificativas; secuencia SIF con bloqueo; quitar rectificativa anulada de rectificada_por; pendiente_cobro sin excesos; selector de fechas dd/mm/aaaa; ocultar menú Sistema a no admin; etiquetas de badges (copias, usuarios inactivos).
+- P2: Fase 5 instalador Windows (scripts, acceso directo, servir build estático), envío VERI*FACTU AEAT con certificado.
+
+## Next tasks
+Validación del usuario de Fases 1 y 2 → Fase 3.

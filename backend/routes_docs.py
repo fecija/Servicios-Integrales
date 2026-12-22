@@ -1,6 +1,6 @@
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Body
-from core import db, new_id, now_iso, today, current_user, can_write, audit, next_number, calc_lineas, r2
+from core import db, new_id, now_iso, today, today_date, current_user, can_write, audit, next_number, calc_lineas, r2
 
 router = APIRouter(prefix="/api")
 
@@ -288,7 +288,7 @@ async def propuestas(user: dict = Depends(current_user)):
     out = []
     for c in await db.contratos.find({"estado": "activo"}, {"_id": 0}).to_list(5000):
         usados = {f["periodo"] for f in await db.facturas.find({"contrato_id": c["id"], "estado": {"$ne": "anulada"}}, {"periodo": 1}).to_list(5000) if f.get("periodo")}
-        for p in periodos_contrato(c, date.today()):
+        for p in periodos_contrato(c, today_date()):
             if p not in usados:
                 out.append({"contrato_id": c["id"], "referencia": c["referencia"], "cliente_nombre": c["cliente_nombre"],
                             "concepto": c["concepto"], "periodo": p, "precio": c["precio"], "periodicidad": c["periodicidad"]})
@@ -299,7 +299,7 @@ async def propuestas(user: dict = Depends(current_user)):
 async def generar_borrador(cid: str, data: dict = Body(...), user: dict = Depends(can_write)):
     c = await db.contratos.find_one({"id": cid}, {"_id": 0})
     periodo = data.get("periodo")
-    if not c or periodo not in periodos_contrato(c, date.today()):
+    if not c or periodo not in periodos_contrato(c, today_date()):
         raise HTTPException(400, "Periodo no válido para este contrato")
     if await db.facturas.find_one({"contrato_id": cid, "periodo": periodo, "estado": {"$ne": "anulada"}}):
         raise HTTPException(400, "Ese periodo ya tiene factura o borrador")

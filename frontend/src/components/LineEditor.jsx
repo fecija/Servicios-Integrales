@@ -62,7 +62,7 @@ export default function LineEditor({ lineas, onChange, catalogo = [], tiposIva =
                 </Td>
               )}
               <Td>{readOnly ? l.descripcion : <textarea data-testid={`line-${i}-descripcion`} rows={1} className={`${cell} h-auto min-h-[30px] py-1`} value={l.descripcion || ""} onChange={(e) => upd(i, { descripcion: e.target.value })} />}</Td>
-              <Td>{readOnly ? l.unidad : <select className={cell} value={l.unidad || ""} onChange={(e) => upd(i, { unidad: e.target.value })}>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</select>}</Td>
+              <Td>{readOnly ? l.unidad : <select className={cell} value={l.unidad || ""} onChange={(e) => upd(i, { unidad: e.target.value })}><option value="">—</option>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</select>}</Td>
               <Td right>{readOnly ? l.cantidad : <input data-testid={`line-${i}-cantidad`} type="number" step="0.01" className={`${cell} text-right`} value={l.cantidad} onChange={(e) => upd(i, { cantidad: e.target.value })} />}</Td>
               <Td right>{readOnly ? <Money v={l.precio} /> : <input data-testid={`line-${i}-precio`} type="number" step="0.01" className={`${cell} text-right`} value={l.precio} onChange={(e) => upd(i, { precio: e.target.value })} />}</Td>
               <Td right>{readOnly ? (l.descuento || "") : <input data-testid={`line-${i}-descuento`} type="number" step="0.01" className={`${cell} text-right`} value={l.descuento} onChange={(e) => upd(i, { descuento: e.target.value })} />}</Td>

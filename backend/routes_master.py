@@ -1,3 +1,4 @@
+import re
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Body
 from fastapi.responses import Response
 from bson import Binary
@@ -39,7 +40,7 @@ async def list_entity(name: str, q: str = "", cliente_id: str = "", user: dict =
     cfg = _check(name)
     filt = {}
     if q:
-        filt["$or"] = [{f: {"$regex": q, "$options": "i"}} for f in cfg["search"]]
+        filt["$or"] = [{f: {"$regex": re.escape(q), "$options": "i"}} for f in cfg["search"]]
     if cliente_id:
         filt["cliente_id"] = cliente_id
     return await db[name].find(filt, {"_id": 0}).sort("nombre" if name != "catalogo" else "codigo", 1).to_list(5000)
@@ -183,7 +184,7 @@ async def list_audit(entidad: str = "", limit: int = 300, user: dict = Depends(i
 
 @router.get("/buscar")
 async def search(q: str, user: dict = Depends(current_user)):
-    rx = {"$regex": q, "$options": "i"}
+    rx = {"$regex": re.escape(q), "$options": "i"}
     out = []
     for c in await db.clientes.find({"$or": [{"nombre": rx}, {"nif": rx}]}, {"_id": 0}).to_list(8):
         out.append({"tipo": "Cliente", "titulo": c["nombre"], "sub": c.get("nif", ""), "url": f"/clientes/{c['id']}"})

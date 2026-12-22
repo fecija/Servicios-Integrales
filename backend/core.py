@@ -35,8 +35,12 @@ def now_madrid() -> datetime:
     return datetime.now(TZ).replace(microsecond=0)
 
 
+def today_date() -> date:
+    return datetime.now(TZ).date()
+
+
 def today() -> str:
-    return date.today().isoformat()
+    return today_date().isoformat()
 
 
 def r2(x) -> float:
@@ -103,7 +107,7 @@ async def next_number(tipo: str, serie_codigo: str | None = None) -> tuple[str, 
     serie = await db.series.find_one(q, {"_id": 0}, sort=[("predeterminada", -1)])
     if not serie:
         raise HTTPException(400, f"No hay ninguna serie configurada para {tipo}")
-    year = date.today().year
+    year = today_date().year
     if serie.get("anio") != year:
         await db.series.update_one({"id": serie["id"], "anio": serie.get("anio")}, {"$set": {"anio": year, "siguiente": 1}})
     s = await db.series.find_one_and_update({"id": serie["id"]}, {"$inc": {"siguiente": 1}}, projection={"_id": 0})

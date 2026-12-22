@@ -1,0 +1,61 @@
+{
+  "summary": "Full backend (pytest, 21 tests) + frontend (Playwright) testing of Fase 1+2. All the main flows work end to end: login/logout, maestros CRUD, presupuesto with mixed IVA, discount and exento (correct totals by IVA), state changes and read-only once approved, convertir en trabajo / facturar, trabajo economía, Factura / Factura parcial / Gasto buttons from trabajo, borrador → emisión with confirm dialog, correlative F/R numbering, VERI*FACTU huella chaining + QR, emitted invoice immutable (PUT/DELETE 400), client without NIF blocked, rectificativa R1 I/S, anulación with motivo, cobros (partial, multiple, 409 exceso + confirm, anular), saldos/antigüedad, contratos propuestas → borrador → emitted period disappears, gastos calc (deducible/no deducible/exento/ISP, central strips imputation), adjuntos, CENTRAL page, dashboard, configuración (empresa, logo, series), users editor/consulta (UI hides write actions, backend 403), backups create/verify/restore (pre_restauracion copy, warning listing later invoices), SIF verificar íntegra (still intact after restore), export, auditoría, global search. Only real backend defect: unescaped regex in search returns 500. Remaining items are minor UX/design issues.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/m/{name}?q= and GET /api/buscar?q=", "issue": "User input goes straight into the Mongo $regex, so typing '(' or '[' in a filter or the global search returns 500 (OperationFailure: Regular expression is invalid). Fix: re.escape(q)."},
+      {"endpoint": "POST /api/facturas/{fid}/cobros", "issue": "The 409 exceso message formats amounts with a dot ('442.80 €') instead of es-ES ('442,80 €')."},
+      {"endpoint": "Cobros / rectificativas", "issue": "There is no way to record a refund or compensation for a rectificativa abono: importe must be > 0 and abono invoices are 'abono' with pendiente 0. Example: T2026-0004 shows Facturado 0 but Cobrado 542,80 € after a full R1, and no saldo a favor is generated. Business decision needed."},
+      {"endpoint": "core.today() / verifactu", "issue": "date.today() uses server time (UTC), while registros use Europe/Madrid. Around midnight the fecha_expedicion or the yearly series reset could differ from Madrid time. Frontend todayISO() also uses UTC."},
+      {"endpoint": "verifactu.crear_registro / next_number", "issue": "The secuencia is read-then-insert with no unique index, so two concurrent emissions could get the same secuencia and HuellaAnterior and break the chain. Add a unique index on registros_facturacion.secuencia plus retry, or a lock. Also, the number is consumed before PDF/registro, so a failure leaves a gap."},
+      {"endpoint": "POST /api/facturas/{fid}/anular (rectificativa)", "issue": "Annulling an emitted rectificativa does not remove it from the original's rectificada_por list."},
+      {"endpoint": "GET /api/dashboard", "issue": "pendiente_cobro = total_emit - cobrado_all includes exceso amounts, so it can be understated or negative when there are overpayments."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Cobro dialog (Facturas.jsx)", "issue": "After the 409 exceso warning appears, lowering the importe below the pending amount keeps the stale warning, and only 'Confirmar exceso' is shown (the normal save button is gone). Reset the exceso state when importe changes.", "selector": "[data-testid=cobro-exceso-warning]", "priority": "MEDIUM"},
+      {"component": "Sistema > Copias table", "issue": "The Verificación column shows the badge 'Cobrada' for verified backups (StatusBadge mapping reused). It should show 'Íntegra/Correcta'.", "selector": "[data-testid=backups-table]", "priority": "LOW"},
+      {"component": "Sistema > Usuarios table", "issue": "Inactive users show the badge 'Anulado'. It should say 'Inactivo'.", "selector": "[data-testid=usuarios-table]", "priority": "LOW"},
+      {"component": "Gasto dialog from trabajo", "issue": "Saving a gasto opened from the trabajo detail (trabajo-gasto-button) goes to /gastos instead of staying on the trabajo and refreshing its economía.", "selector": "[data-testid=gasto-save-button]", "priority": "LOW"},
+      {"component": "Trabajo > Factura button", "issue": "On a manual trabajo with importe_presupuestado and no presupuesto, the Factura button creates an empty borrador (0 €). Consider prefilling a line with pendiente_facturar.", "selector": "[data-testid=trabajo-factura-button]", "priority": "LOW"},
+      {"component": "LineEditor unidad select", "issue": "A unit value not in UNIDADES (e.g. 'h' sent via the API) silently shows the first option. The unidad select also has no data-testid.", "selector": "line-row unidad select", "priority": "LOW"},
+      {"component": "Layout nav", "issue": "The Sistema nav item is shown to editor and consulta users (the page then says admin only). Hide it for non-admins.", "selector": "[data-testid=nav-sistema]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Money format (global)", "issues": ["FIXED by testing agent: Intl es-ES does not group 4-digit numbers (showed '1080,00 €'). Added useGrouping:'always' in lib/api.js, so it now shows '1.080,00 €'."]},
+      {"screen": "Dashboard / Gastos / Cobros month picker and all date inputs", "issues": ["Native <input type=month/date> is used. The browser locale decides the display ('December 2026', mm/dd/yyyy in an en-US browser), which goes against the dd/mm/yyyy requirement. Consider the shadcn Calendar/Popover or a Spanish month select."]},
+      {"screen": "Dashboard evolution chart", "issues": ["Y-axis ticks are rounded to 'k', which gives duplicate labels (1k,1k,1k,0k,0k). Use es-ES currency ticks or 1 decimal.", "On mobile (390px) the chart card overflows horizontally."]},
+      {"screen": "Contratos page", "issues": ["The 'Propuestas de facturación periódica' card is rendered ABOVE the page title/header 'Contratos recurrentes'. The header should come first."]},
+      {"screen": "Factura borrador LineEditor", "issues": ["The Unidad and Dto % columns are too narrow, so values are cut off ('me…', 'unic', '1C')."]},
+      {"screen": "VERI*FACTU block", "issues": ["'Generado' shows a raw ISO timestamp (2026-12-22 19:08:40+01:00) instead of dd/mm/yyyy HH:mm."]},
+      {"screen": "Toasts", "issues": ["Toasts (top-right) cover the 'Funcionamiento local' header indicator. Cosmetic."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_gestion_integral.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Escape regex input in /api/m/{name}?q and /api/buscar (re.escape) to stop the 500s",
+    "Cobro dialog: clear the exceso warning/confirm state when importe changes",
+    "Fix the badge labels in the Copias verification column ('Cobrada') and for inactive users ('Anulado')",
+    "Put the Contratos page header above the Propuestas card",
+    "Replace the native month/date inputs, or force the es-ES display format",
+    "Fix the dashboard chart Y-axis tick formatting and the mobile overflow",
+    "Optional: unique index on registros_facturacion.secuencia; use Madrid timezone for today(); refund flow for abonos; hide nav-sistema for non-admins"
+  ],
+  "critical_code_review_comments": [
+    "routes_master.py list_entity/search: unescaped user regex (500 + ReDoS risk)",
+    "verifactu.py: the hash-chain sequence is not concurrency safe (find last + insert with no unique index)",
+    "core.today() uses server-local date (UTC in container) while the SIF uses Europe/Madrid",
+    "routes_backup.restore: delete_many + insert_many per collection with no transaction; a failure halfway leaves the DB partially restored (a pre-restore backup exists, which mitigates this)",
+    "Routes take raw dict Body without Pydantic models (validation is manual)"
+  ],
+  "updated_files": ["/app/frontend/src/lib/api.js (useGrouping:'always' for es-ES thousands separator)", "/app/backend/tests/test_gestion_integral.py (new)"],
+  "success_rate": {"backend": "90% (19/21 pytest; the 2 failures are the regex 500)", "frontend": "~92% (all flows functional; minor UX/design issues)"},
+  "test_credentials": "admin / Admin1234! (from /app/memory/test_credentials.md). Test users created and then deactivated: test_editor_*/test_consulta_* and test_ui_editor_4612/test_ui_consulta_4612 (password Test1234!).",
+  "seed_data_creation": "Created TEST_ data: clients TEST_Cliente QA (x2), TEST_SinNIF (x2), TEST_UI Comunidad Luna; lugares, catalogo TEST_JAR, proveedores, presupuestos P2026-0002..0004, trabajos T2026-0002..0005, contratos C2026-0001/0002, gastos, series TST*. Emitted invoices F2026-0002..0009 and R2026-0001..0003 (immutable by design, so they cannot be deleted; annulled ones remain). Draft invoices I created were deleted. Test logo removed; empresa telefono reverted. Restored from a backup taken seconds before (data unchanged; a pre_restauracion backup was created).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... pytest tests/test_gestion_integral.py -n 0. TestFlow is ordered and uses shared class state, so run it with -n 0 or loadscope. Each run emits new real invoices, so numbering grows. The SIF chain was verified intact (15 registros) after restore.",
+  "rca of the issue": "Search 500: routes_master.py builds {'$regex': q} from raw user input. Mongo rejects invalid patterns like '(' or '[' with OperationFailure, which is not caught. Repro: GET /api/m/clientes?q=( → 500. Fix: re.escape(q)."
+}

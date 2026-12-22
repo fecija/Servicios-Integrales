@@ -124,7 +124,7 @@ function CobroDialog({ f, open, onOpenChange, onDone }) {
     try { await api.post(`/facturas/${f.id}/cobros`, { ...c, confirmar_exceso: !!confirmar }); toast.success("Cobro registrado"); onOpenChange(false); onDone(); }
     catch (e) { if (e.response?.status === 409) setExceso(errMsg(e)); else toast.error(errMsg(e)); }
   };
-  const set = (k) => (v) => setC({ ...c, [k]: v?.target ? v.target.value : v });
+  const set = (k) => (v) => { setExceso(null); setC({ ...c, [k]: v?.target ? v.target.value : v }); };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-testid="cobro-dialog">

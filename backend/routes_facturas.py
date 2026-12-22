@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Body
 from fastapi.responses import Response
 from bson import Binary
-from core import db, new_id, now_iso, today, current_user, can_write, is_admin, audit, next_number, calc_lineas, r2
+from core import db, new_id, now_iso, today, today_date, current_user, can_write, is_admin, audit, next_number, calc_lineas, r2
 from routes_docs import norm_lineas, cliente_or_400, check_lugar
 from verifactu import crear_registro, qr_url, log_evento, verificar_cadena
 from pdf import build_pdf
@@ -171,7 +171,7 @@ async def emitir(fid: str, data: dict = Body(default={}), user: dict = Depends(c
     dias = f.get("dias_vencimiento") if f.get("dias_vencimiento") not in (None, "") else emp.get("dias_vencimiento", 30)
     upd = {**snaps, "numero": numero, "serie": serie, "fecha": hoy, "estado": "emitida",
            "fecha_operacion": f.get("fecha_operacion") or hoy,
-           "vencimiento": f.get("vencimiento_manual") or (date.today() + timedelta(days=int(dias))).isoformat(),
+           "vencimiento": f.get("vencimiento_manual") or (today_date() + timedelta(days=int(dias))).isoformat(),
            "empresa_snapshot": {k: emp.get(k) for k in ("nombre", "nif", "domicilio_fiscal", "direccion", "cp", "poblacion", "provincia",
                                                         "telefono", "email", "iban", "texto_pie_factura", "registro_mercantil")},
            "emitida_por": user["username"], "emitida_en": now_iso()}
@@ -336,7 +336,7 @@ async def list_cobros(desde: str = "", hasta: str = "", cliente_id: str = "", us
 @router.get("/cobros/saldos")
 async def saldos(user: dict = Depends(current_user)):
     facts = [await enrich(x) for x in await db.facturas.find({"estado": "emitida"}, {"_id": 0, "lineas": 0}).to_list(20000)]
-    hoy = date.today()
+    hoy = today_date()
     por_cliente, tramos = {}, {"no_vencido": 0.0, "d1_30": 0.0, "d31_60": 0.0, "d61_90": 0.0, "d90": 0.0}
     pendientes = []
     for f in facts:

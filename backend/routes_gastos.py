@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Body, UploadFile, File
 from fastapi.responses import Response
 from bson import Binary
-from core import db, new_id, now_iso, today, current_user, can_write, audit, r2
+from core import db, new_id, now_iso, today, today_date, current_user, can_write, audit, r2
 
 router = APIRouter(prefix="/api")
 
@@ -195,7 +195,7 @@ async def dashboard(desde: str, hasta: str, user: dict = Depends(current_user)):
 async def evolucion(user: dict = Depends(current_user)):
     out = []
     from datetime import date
-    d = date.today().replace(day=1)
+    d = today_date().replace(day=1)
     for i in range(11, -1, -1):
         m = (d.month - 1 - i) % 12 + 1
         y = d.year + (d.month - 1 - i) // 12
