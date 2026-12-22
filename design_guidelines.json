@@ -1,0 +1,187 @@
+{
+  "name": "Gestión Integral Pro",
+  "description": "ERP de gestión operativa y financiera para empresas españolas de servicios integrales, mantenimiento, obras y reformas. Escritorio Windows local y offline.",
+  "build_now": "Construir primero el Panel Principal con KPIs económicos en tiempo real, búsqueda global rápida, y los flujos centrales de Presupuestos (con desglose de IVA y líneas de cálculo) y Facturación legal con cumplimiento VERI*FACTU y código QR.",
+  "tokens": {
+    "colors": {
+      "primary": "#1e3a5f",
+      "on-primary": "#ffffff",
+      "primary-container": "#e0ecfb",
+      "on-primary-container": "#0c2340",
+      "background": "#f4f6f9",
+      "surface": "#ffffff",
+      "surface-container": "#eaedf2",
+      "on-surface": "#1e293b",
+      "on-surface-variant": "#64748b",
+      "outline": "#94a3b8",
+      "outline-variant": "#cbd5e1",
+      "error": "#b91c1c",
+      "on-error": "#ffffff",
+      "error-container": "#fef2f2",
+      "on-error-container": "#7f1d1d",
+      "success-container": "#ecfdf5",
+      "on-success-container": "#065f46",
+      "warning-container": "#fffbeb",
+      "on-warning-container": "#92400e",
+      "info-container": "#eff6ff",
+      "on-info-container": "#1e40af",
+      "chart-1": "#1e3a5f",
+      "chart-2": "#0d9488",
+      "chart-3": "#d97706",
+      "chart-4": "#6366f1"
+    },
+    "typography": {
+      "headline-lg": {
+        "fontFamily": "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+        "fontSize": "22px",
+        "fontWeight": 600,
+        "lineHeight": 1.25
+      },
+      "headline-md": {
+        "fontFamily": "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+        "fontSize": "17px",
+        "fontWeight": 600,
+        "lineHeight": 1.35
+      },
+      "body-md": {
+        "fontFamily": "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": 400,
+        "lineHeight": 1.5
+      },
+      "label-lg": {
+        "fontFamily": "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": 500,
+        "lineHeight": 1.4
+      },
+      "label-md": {
+        "fontFamily": "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+        "fontSize": "11px",
+        "fontWeight": 500,
+        "lineHeight": 1.4
+      },
+      "number-lg": {
+        "fontFamily": "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+        "fontSize": "24px",
+        "fontWeight": 600,
+        "lineHeight": 1.2,
+        "fontFeature": "tnum"
+      }
+    },
+    "rounded": {
+      "sm": "4px",
+      "md": "6px",
+      "lg": "8px",
+      "full": "9999px"
+    },
+    "spacing": {
+      "base": "4px",
+      "sm": "8px",
+      "md": "16px",
+      "lg": "20px",
+      "xl": "28px",
+      "control": "34px",
+      "row": "38px",
+      "content-max": "1440px"
+    },
+    "components": {
+      "button-primary": {
+        "backgroundColor": "{colors.primary}",
+        "textColor": "{colors.on-primary}",
+        "rounded": "{rounded.md}",
+        "height": "{spacing.control}"
+      },
+      "button-secondary": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.on-surface}",
+        "rounded": "{rounded.md}",
+        "height": "{spacing.control}"
+      },
+      "input": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.on-surface}",
+        "rounded": "{rounded.md}",
+        "height": "{spacing.control}"
+      },
+      "nav-item-active": {
+        "backgroundColor": "{colors.primary-container}",
+        "textColor": "{colors.on-primary-container}",
+        "rounded": "{rounded.md}"
+      },
+      "table-header": {
+        "backgroundColor": "{colors.surface-container}",
+        "textColor": "{colors.on-surface-variant}",
+        "height": "36px"
+      },
+      "table-row": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.on-surface}",
+        "height": "{spacing.row}"
+      },
+      "badge-status": {
+        "backgroundColor": "{colors.success-container}",
+        "textColor": "{colors.on-success-container}",
+        "rounded": "{rounded.full}"
+      }
+    }
+  },
+  "guidelines": {
+    "overview": [
+      "Category: ERP y gestión operativa de servicios integrales; sub-category: mantenimiento de comunidades, reformas, jardinería y conserjería para empresas y fincas en España.",
+      "Users and usage: gerentes, jefes de obra y administrativos en PC Windows de sobremesa en oficina técnica o local sin Internet garantizado.",
+      "What suits it: alta densidad de datos, navegación vertical lateral colapsable, controles operables mediante teclado, tablas compactas con filtros rápidos y tono sobrio y confiable.",
+      "Concept: Cuaderno de obra y libro de facturas oficial: tipografía técnica limpia, sellos de estado inequívocos, huella criptográfica VERI*FACTU y desglose reglamentario de impuestos en euros (€).",
+      "User choices: Interfaz profesional, clara y sencilla. Entorno local en navegador Windows, sin dependencia de CDNs externas ni Google Fonts remotas (usar @fontsource o fuentes de sistema). Idioma: español de España.",
+      "This design is deliberate: its fonts, colours, flat surfaces, spacing and calm motion take precedence over generic visual defaults."
+    ],
+    "colors": [
+      "Azul pizarra corporativo (#1e3a5f) inspirado en planos técnicos y documentación oficial española, combinado con escala de grises neutros fríos (slate).",
+      "The primary marks the main action, the selected item, links and focus; everything else stays neutral.",
+      "Statuses: Presupuesto (en preparación: neutral, presentado: info, aprobado: success, rechazado: error, anulado: outline); Factura (borrador: neutral, emitida: success, rectificada: warning, anulada: error); Cobro (cobrada: success, parcial: warning, pendiente: info, vencida: error). Each shows its word in a pill of its container colour with on-container text, or beside a dot, the same colour everywhere."
+    ],
+    "typography": [
+      "Plus Jakarta Sans vía paquete local @fontsource/plus-jakarta-sans (o fallback a Segoe UI / system-ui en Windows) en 400, 500 y 600: máxima legibilidad en pantallas de escritorio sin acceso a Internet.",
+      "Labels 11px en on-surface-variant. Importes monetarios formateados en España (ej. 1.250,50 €), fechas en DD/MM/AAAA y CIF/NIF en mayúsculas alineados a la izquierda. Números y totales en tabular figures y alineados a la derecha."
+    ],
+    "layout": [
+      "Navigation: barra lateral fija a la izquierda (240px ancho, colapsable a 64px) con 15 secciones agrupadas lógicamente: Panel principal, Clientes, Lugares de trabajo, Catálogo de servicios, Presupuestos, Trabajos y obras, Contratos recurrentes, Facturación, Cobros, Personal, Gastos de explotación, CENTRAL, Informes, Configuración, Usuarios y copias de seguridad.",
+      "Barra superior con buscador rápido global (clientes, presupuestos, obras, facturas), selector de ejercicio/periodo fiscal y acceso directo al perfil/estado offline.",
+      "Content up to 1440px with 20px gutters; cada pantalla cuenta con barra de acciones superior (título a la izquierda, botón primario a la derecha); cuadrícula base de 4px, filas de tabla de 38px, tarjetas con 16px de padding.",
+      "Breakpoints: optimizado para escritorio Windows desde 1024px a 1920px. En pantallas menores a 1024px la barra lateral se oculta bajo menú hamburguesa accesible."
+    ],
+    "elevation_and_depth": [
+      "Flat: tarjetas y tablas con borde 1px en outline-variant (#cbd5e1); sombra sutil y contenida únicamente en menús contextuales, selectores desplegables y modales de edición."
+    ],
+    "shapes": [
+      "6px en botones, inputs y tarjetas; 8px en modales de presupuesto/factura; bordes totalmente redondeados en insignias de estado y etiquetas."
+    ],
+    "components": [
+      "States: hover con tinte sutil, focus con anillo primario de 2px, botones de acción secundaria con fondo blanco y borde neutro.",
+      "Names (clientes, comunidades de propietarios, descripciones de partidas) visibles y con salto de línea suave si superan anchura de columna.",
+      "Tables: columnas de importe y fecha con alineación derecha coincidente con su cabecera; filas alternadas o con sutil borde inferior de 1px; ordenación por columna con un clic.",
+      "Status pills: píldoras con texto autocontenido y código de color estricto según ciclo de vida del documento.",
+      "Inputs: etiqueta clara arriba a 11px, placeholder discreto, mensaje de error en rojo 700 (#b91c1c) sin perder el valor introducido.",
+      "Signature 1: Bloque de Factura VERI*FACTU con cajetín de huella digital SHA-256 inalterable, indicador de encadenamiento y visor de código QR reglamentario.",
+      "Signature 2: Editor de partidas para Presupuestos y Obras con autocompletado desde Catálogo, cálculo automático de base imponible, desglose por tipo de IVA (21%, 10%, 0%) y retención IRPF.",
+      "Signature 3: Ficha 360° de Cliente/Comunidad con pestañas directas: Datos fiscales, Lugares de trabajo asociados, Contratos activos, Historial de obras, Facturas y Estado de cobros."
+    ],
+    "dos_and_donts": [
+      "Do: un botón primario por vista; importes siempre con símbolo € y dos decimales (ej. 4.850,00 €); fechas en formato español DD/MM/AAAA; filtros reseteables con un clic; avisos de respaldo de datos local visibles.",
+      "Don't: llamadas a fuentes externas en línea o CDNs (todo empaquetado o nativo); colores chillones; bordes redondeados excesivos (>8px en contenedores); tablas sin paginación o scroll controlado; abreviaturas confusas en conceptos contables."
+    ]
+  },
+  "screens": [
+    "In build order; screen 1 is what the main user sees after signing in.",
+    "1. `/` Panel principal: gerencia y administración; answers \"¿Cómo marcha la empresa este periodo (facturación, cobros, pendientes y resultado estimado)?\"; tarjetas KPI superiores, tabla de facturas pendientes de cobro y presupuestos por aprobar, resumen de gastos; botón primario \"Nuevo presupuesto\".",
+    "2. `/presupuestos` Presupuestos: comerciales y jefes de obra; answers \"¿Qué ofertas están pendientes y cuál es su importe total?\"; buscador, filtro por estado, tabla con CIF, cliente, lugar de trabajo, base imponible e IVA, y panel modal de edición de partidas; botón primario \"Crear presupuesto\".",
+    "3. `/facturacion` Facturación legal (VERI*FACTU): administración contable; answers \"¿Qué facturas se han emitido y cuál es su estado fiscal e inalterabilidad?\"; listado con serie/número, fecha, cliente, huella VERI*FACTU, QR verificable y totales por IVA; botón primario \"Emitir factura\".",
+    "4. `/clientes` Clientes y Lugares de trabajo: oficina y soporte; answers \"¿Qué clientes y comunidades gestionamos y qué sedes tienen?\"; listado con búsqueda rápida por NIF o razón social, selector de comunidad/empresa y vista detallada por pestañas; botón primario \"Alta de cliente\".",
+    "5. `/trabajos` Trabajos y Obras: jefes de equipo; answers \"¿En qué estado de ejecución están las obras y mantenimientos adjudicados?\"; tabla de proyectos con fecha inicio, responsable, porcentaje de avance y rentabilidad estimada; botón primario \"Nueva obra\".",
+    "6. `/cobros` Cobros y Tesorería: administración; answers \"¿Cuánto dinero queda por cobrar y qué facturas están vencidas?\"; sumatorio de deuda pendiente, tabla con fecha de vencimiento, forma de pago (remesa SEPA, transferencia) y registro de cobro parcial/total; botón primario \"Registrar cobro\"."
+  ],
+  "first_run": [
+    "Demo data: 8 clientes realistas (ej. 'Comunidad Propietarios Los Rosales 14', 'Residencial Puerta de Hierro', 'Construcciones e Instalaciones Madrileñas S.L.'), 6 presupuestos con partidas detalladas de albañilería, fontanería y limpieza, 10 facturas con series F2025/F2026, huella hash simulada y código QR, 4 contratos de conserjería recurrente, importes en euros (€) con IVA al 21% y 10%.",
+    "El asistente de primera ejecución o login permite configurar los datos fiscales propios (NIF, Razón Social, Serie de Facturación inicial) y crear la primera copia de seguridad local en formato JSON/SQLite."
+  ]
+}
