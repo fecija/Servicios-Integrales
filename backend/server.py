@@ -12,6 +12,7 @@ import routes_docs
 import routes_facturas
 import routes_gastos
 import routes_backup
+import routes_personal
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -40,6 +41,9 @@ INDEXES = {
     "auditoria": [IndexModel([("fecha", DESCENDING)], name="fecha_desc")],
     "archivos": [ix("id", unique=True)],
     "copias": [ix("id", unique=True)],
+    "trabajadores": [ix("id", unique=True)],
+    "costes_mensuales": [ix("id", unique=True), ix("trabajador_id", "periodo", unique=True), ix("periodo"), ix("imputaciones.destino_id")],
+    "cierres_personal": [ix("periodo", unique=True)],
 }
 
 
@@ -53,7 +57,7 @@ async def ensure_indexes():
 
 
 app = FastAPI(title="Gestión Integral")
-for r in (routes_auth, routes_master, routes_docs, routes_facturas, routes_gastos, routes_backup):
+for r in (routes_auth, routes_master, routes_docs, routes_facturas, routes_gastos, routes_backup, routes_personal):
     app.include_router(r.router)
 
 

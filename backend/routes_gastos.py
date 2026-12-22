@@ -178,12 +178,15 @@ async def dashboard(desde: str, hasta: str, user: dict = Depends(current_user)):
     g_expl = await _sum("gastos", {"anulado": {"$ne": True}, "ambito": "explotacion", "fecha": rng}, "coste")
     g_central = await _sum("gastos", {"anulado": {"$ne": True}, "ambito": "central", "fecha": rng}, "coste")
     g_pend = await _sum("gastos", {"anulado": {"$ne": True}, "estado_pago": "pendiente"}, "total")
-    personal = 0.0
+    from routes_personal import personal_periodo
+    pers = await personal_periodo(desde, hasta)
+    personal = pers["explotacion"]
+    g_central = r2(g_central + pers["central"])
     res_expl = r2(facturado - g_expl - personal)
     recientes = await db.facturas.find({"estado": {"$ne": "borrador"}}, {"_id": 0, "lineas": 0}).sort("emitida_en", -1).to_list(6)
     return {"facturado": facturado, "facturado_total": facturado_total, "cobros": cobros,
             "pendiente_cobro": r2(total_emit - cobrado_all), "vencido": r2(venc_total),
-            "gastos_explotacion": g_expl, "gastos_central": g_central, "gastos_pendientes_pago": g_pend, "personal": personal,
+            "gastos_explotacion": g_expl, "gastos_central": g_central, "personal_central": pers["central"], "gastos_pendientes_pago": g_pend, "personal": personal,
             "resultado_explotacion": res_expl, "resultado": r2(res_expl - g_central),
             "borradores": await db.facturas.count_documents({"estado": "borrador"}),
             "presupuestos_abiertos": await db.presupuestos.count_documents({"estado": {"$in": ["en_preparacion", "presentado"]}}),

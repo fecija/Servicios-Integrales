@@ -18,6 +18,7 @@ import CobrosPage from "@/pages/Cobros";
 import GastosPage from "@/pages/Gastos";
 import Configuracion from "@/pages/Configuracion";
 import Sistema from "@/pages/Sistema";
+import PersonalPage from "@/pages/Personal";
 import { PageHeader, Card } from "@/components/common";
 
 const Proximamente = ({ title, fase, items }) => (
@@ -58,7 +59,7 @@ export default function App() {
             <Route path="cobros" element={<CobrosPage />} />
             <Route path="gastos" element={<GastosPage ambito="explotacion" />} />
             <Route path="central" element={<GastosPage key="central" ambito="central" />} />
-            <Route path="personal" element={<Proximamente title="Personal" fase="Fase 3" items={["Fichas de trabajadores (EXPLOTACIÓN / CENTRAL)", "Salario, complementos, horas extra y otros conceptos", "% de Seguridad Social general, por trabajador y por periodo", "Asignación exclusiva, compartida o sin imputar", "Cierre mensual con copia histórica de costes y asignaciones", "Acceso restringido a datos sensibles"]} />} />
+            <Route path="personal" element={<PersonalPage />} />
             <Route path="informes" element={<Proximamente title="Informes" fase="Fase 4" items={["Informe por presupuesto, obra o trabajo", "Informe por lugar de trabajo (continuados y puntuales por separado)", "Informe general de empresa (estructura A–F)", "Informes de personal, cobros y saldos", "Comparativas entre periodos", "Exportación a PDF y Excel"]} />} />
             <Route path="configuracion" element={<Configuracion />} />
             <Route path="sistema" element={<Sistema />} />

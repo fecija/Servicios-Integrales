@@ -112,7 +112,7 @@ export function TrabajoDetalle() {
           </div>
         ))}
       </div>
-      <div className="text-[12px] text-slate-500">Margen: {e.margen === null ? "—" : `${e.margen.toLocaleString("es-ES")} %`} · Pendiente de facturar: <Money v={e.pendiente_facturar} /> · Gastos pendientes de pago: <Money v={e.gastos_pendientes_pago} /> · Personal: se imputará en la Fase 3 (sin asignaciones, sin coste).</div>
+      <div className="text-[12px] text-slate-500">Margen: {e.margen === null ? "—" : `${e.margen.toLocaleString("es-ES")} %`} · Pendiente de facturar: <Money v={e.pendiente_facturar} /> · Gastos pendientes de pago: <Money v={e.gastos_pendientes_pago} /> · Personal: coste de los meses imputado a este trabajo (exclusivo o compartido).</div>
       <div className="grid lg:grid-cols-[1fr_420px] gap-4">
         <div className="space-y-4">
           <Card title="Facturas del trabajo">

@@ -32,6 +32,8 @@ const STATUS = {
   finalizado: ["Finalizado", "success"], cerrado: ["Cerrado", "outline"], activo: ["Activo", "success"], suspendido: ["Suspendido", "warning"],
   finalizado_c: ["Finalizado", "outline"], pagado: ["Pagado", "success"], admin: ["Administrador", "info"], editor: ["Introducción de datos", "neutral"],
   consulta: ["Consulta", "outline"], rectificada: ["Rectificada", "warning"],
+  explotacion: ["Explotación", "info"], central: ["CENTRAL", "warning"], exclusiva: ["Exclusiva", "success"], compartida: ["Compartida", "info"],
+  sin_imputar: ["Sin imputar", "neutral"], abierto: ["Abierto", "info"], inactivo: ["Inactivo", "outline"], integra: ["Íntegra", "success"], danada: ["Dañada", "error"],
 };
 
 export const StatusBadge = ({ s, testid }) => {

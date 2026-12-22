@@ -202,12 +202,14 @@ async def economia_trabajo(t: dict) -> dict:
     q = {"$or": [{"trabajo_id": t["id"]}] + ([{"presupuesto_id": t["presupuesto_id"], "trabajo_id": None}] if t.get("presupuesto_id") else []), "anulado": {"$ne": True}}
     gagg = await db.gastos.aggregate([{"$match": q}, {"$group": {"_id": None, "s": {"$sum": "$coste"}, "pend": {"$sum": {"$cond": [{"$eq": ["$estado_pago", "pendiente"]}, "$total", 0]}}}}]).to_list(1)
     gastos = gagg[0]["s"] if gagg else 0.0
+    from routes_personal import personal_imputado
+    personal = await personal_imputado("trabajo", t["id"])
     facturado = r2(sum(f["base_imponible"] for f in facts))
     facturado_total = r2(sum(f["total"] for f in facts))
-    resultado = r2(facturado - gastos)
+    resultado = r2(facturado - gastos - personal)
     return {"presupuestado": r2(t.get("importe_presupuestado")), "facturado": facturado, "facturado_total": facturado_total,
             "cobrado": r2(cobrado), "pendiente_cobro": r2(facturado_total - cobrado), "gastos_directos": r2(gastos),
-            "gastos_pendientes_pago": r2(gagg[0]["pend"] if gagg else 0), "personal": 0.0, "resultado": resultado,
+            "gastos_pendientes_pago": r2(gagg[0]["pend"] if gagg else 0), "personal": personal, "resultado": resultado,
             "margen": r2(resultado / facturado * 100) if facturado else None,
             "pendiente_facturar": r2(max(0, (t.get("importe_presupuestado") or 0) - facturado))}
 

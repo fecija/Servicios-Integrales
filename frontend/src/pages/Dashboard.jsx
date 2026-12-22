@@ -32,7 +32,7 @@ export default function Dashboard() {
             <Kpi label="Cobros recibidos" value={d.cobros} tone="text-emerald-700" testid="kpi-cobros" />
             <Kpi label="Facturas pendientes de cobro" value={d.pendiente_cobro} hint={`Vencido: ${eur(d.vencido)}`} tone={d.vencido > 0 ? "text-red-700" : undefined} testid="kpi-pendiente" />
             <Kpi label="Gastos de explotación" value={d.gastos_explotacion} hint={`Pendientes de pago: ${eur(d.gastos_pendientes_pago)}`} testid="kpi-gastos" />
-            <Kpi label="Costes de personal" value={d.personal} hint="Disponible en la Fase 3" testid="kpi-personal" />
+            <Kpi label="Costes de personal" value={d.personal} hint={`CENTRAL (en gastos generales): ${eur(d.personal_central)}`} testid="kpi-personal" />
             <Kpi label="Resultado estimado" value={d.resultado} hint={`Explotación ${eur(d.resultado_explotacion)} · CENTRAL ${eur(d.gastos_central)}`} tone={d.resultado >= 0 ? "text-emerald-700" : "text-red-700"} testid="kpi-resultado" />
           </div>
           <div className="flex flex-wrap gap-2 text-[12px]">
