@@ -1,0 +1,27 @@
+{
+  "summary": "Tested the presupuesto 'facturado' state and the duplicate-invoice protection. Backend tests ran in-process against a temporary DB (gi_tmp_pres_fact_test, dropped afterwards). The new file tests/test_presupuestos_facturado.py passes 4/4; each test covers several flows. The existing tests/test_trabajos_facturado.py still passes 8/8. Frontend was tested on the preview URL with every /api call mocked through page.route and gi_token='fake'. All requested UI checks pass. Nothing was written to the preview DB and I did not log in there. I only read the customer's presupuestos, trabajos and facturas.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/presupuestos/{id}/convertir-factura", "issue": "Customer data (read-only check): P2026-0001 (aprobado, base 1500) has a borrador invoice of clase 'periodica' with base 0.00, linked through its trabajo T2026-0002. The new 'borrador exists' check (_pres_fact_filter on trabajo_id) means the Facturar button on P2026-0001 will now return 400 'Ya existe un borrador de factura de este presupuesto'. The customer has to delete or emit that empty periodica draft first. Decide whether the check should only count borradores with clase trabajo/parcial/ordinaria, or show the draft's number or link in the message."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_presupuestos_facturado.py", "/app/backend/tests/test_trabajos_facturado.py", "/app/test_reports/pytest/pytest_pres_facturado.xml"],
+  "action_items": ["Optional: P2026-0001 cannot be invoiced via Facturar while its empty 'periodica' borrador (base 0) exists on trabajo T2026-0002. Narrow the borrador check or tell the customer, ideally naming the draft in the 400 message."],
+  "critical_code_review_comments": [
+    "facturado_presupuesto counts every emitted invoice on the presupuesto's trabajo, including invoices added to the trabajo manually that are outside the presupuesto. This is acceptable, but a trabajo whose importe_presupuestado was edited away from the presupuesto's base can make the presupuesto and trabajo states diverge.",
+    "At startup, sync_trabajos_activos only moves 'aprobado' presupuestos forward; it never moves 'facturado' back. This is consistent with how trabajos are handled.",
+    "PUT /facturas/{id} can change a borrador's trabajo_id. That does not trigger a sync, but it does not matter because syncing happens at emit time."
+  ],
+  "updated_files": ["/app/backend/tests/test_presupuestos_facturado.py (new)"],
+  "success_rate": {"backend": "100% (12/12 tests across 2 files)", "frontend": "100%"},
+  "seed_data_creation": "None in the real DB. Temp DB gi_tmp_pres_fact_test was created and dropped, and /tmp/gi_tmp_* was removed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && python -m pytest tests/test_presupuestos_facturado.py tests/test_trabajos_facturado.py -n 0. The pytest.ini adds xdist options, so use -n 0, not -p no:xdist. Coverage: emit makes the presupuesto facturado; the estado=aprobado/facturado list filters; a borrador blocks a second convertir; facturado returns 400; manual estado returns 400; convertir-trabajo works on a facturado presupuesto; anular moves it back to aprobado; partials via trabajo give 409 and then confirmar; the 2nd partial makes it facturado; a full rectificativa moves it back to aprobado; startup sync. Frontend was checked with mocked APIs: filters, facturado detail (no Facturar button, 'Facturado (base)' text), aprobado detail, and the 409 confirm dialog followed by a retry with confirmar:true that navigates to /facturas/{id}."
+}

@@ -61,6 +61,11 @@ Gerente/administrador (todo), administrativo (introducción de datos), consulta 
 - Lista Trabajos y obras: filtro por defecto "Activos (en marcha)", además de cada estado y "Todos".
 - Testing iteración 3 (base temporal): 8/8 backend tras corregir 2 casos límite, frontend 100 %. Paquete Windows 1.0.3.
 
+## Implemented (2026-12-26) – Presupuestos facturados
+- Estado automático "facturado" en presupuestos (facturas emitidas del presupuesto o de su trabajo ≥ base); vuelve a "aprobado" si se anula/rectifica. Filtros "Aprobado (pendiente de facturar)" y "Facturado".
+- Protección contra doble facturación: bloquea facturar un presupuesto facturado o con borrador pendiente (trabajo/ordinaria/parcial con importe); pide confirmación si está facturado en parte.
+- Testing iteración 4: 12/12 backend (base temporal), frontend 100 %. Paquete Windows 1.0.4.
+
 ## Prioritized backlog
 - P0: Fase 3 Personal (fichas, costes, SS, asignación exclusiva/compartida/no imputada, cierre mensual, datos sensibles).
 - P0: Fase 4 Informes (trabajo, lugar, general A–F, personal, cobros, comparativas, PDF/Excel).

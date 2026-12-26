@@ -159,9 +159,10 @@ async def pres_to_factura(pid: str, data: dict = Body(default={}), user: dict = 
         raise HTTPException(400, "Este presupuesto ya está facturado por completo. Consulte sus facturas en la ficha del presupuesto.")
     if not p or p["estado"] != "aprobado":
         raise HTTPException(400, "Solo un presupuesto aprobado puede facturarse")
-    borr = await db.facturas.find_one({"estado": "borrador", "$or": _pres_fact_filter(p)}, {"_id": 0, "id": 1})
+    borr = await db.facturas.find_one({"estado": "borrador", "clase": {"$in": ["trabajo", "ordinaria", "parcial"]}, "base_imponible": {"$ne": 0},
+                                       "$or": _pres_fact_filter(p)}, {"_id": 0, "id": 1, "creado": 1})
     if borr:
-        raise HTTPException(400, "Ya existe un borrador de factura de este presupuesto. Revíselo y emítalo desde Facturación en lugar de crear otro.")
+        raise HTTPException(400, f"Ya existe un borrador de factura de este presupuesto (creado el {borr['creado'][8:10]}/{borr['creado'][5:7]}/{borr['creado'][:4]}). Revíselo y emítalo desde Facturación → Borradores en lugar de crear otro.")
     fact = await facturado_presupuesto(p)
     if fact > 0 and not data.get("confirmar"):
         raise HTTPException(409, f"Este presupuesto ya tiene facturados {fact:.2f} € de {p['base_imponible']:.2f} € (base). ¿Crear otra factura con todas sus líneas?")
