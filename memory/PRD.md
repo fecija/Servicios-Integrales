@@ -51,6 +51,11 @@ Gerente/administrador (todo), administrativo (introducción de datos), consulta 
 - installer/crear_paquete.sh: compila la interfaz sin scripts externos (index.local.html, API relativa /api) y genera installer/dist/GestionIntegral-Windows-<ver>.zip. Copia de descarga en frontend/public/descargas/.
 - Verificado en Linux (base temporal): servir interfaz, rutas SPA, API, copia y restauración por herramienta. NO probado en un Windows real.
 
+## Implemented (2026-12-26) – Libros de IVA
+- routes_informes.py: /api/informes/emitidas (libro emitidas, anuladas listadas pero excluidas; rectificativas por sustitución restan el desglose original), /recibidas (gastos con NIF proveedor, deducible/no deducible), /iva (devengado + autorepercusión ISP − deducible, a ingresar/a compensar, detalle mensual); export PDF/Excel.
+- Informes.jsx: pestañas Facturas emitidas, Facturas recibidas, IVA.
+- Verificado en base temporal (cálculos correctos, 6 exportaciones 200). Paquete Windows 1.0.2.
+
 ## Prioritized backlog
 - P0: Fase 3 Personal (fichas, costes, SS, asignación exclusiva/compartida/no imputada, cierre mensual, datos sensibles).
 - P0: Fase 4 Informes (trabajo, lugar, general A–F, personal, cobros, comparativas, PDF/Excel).

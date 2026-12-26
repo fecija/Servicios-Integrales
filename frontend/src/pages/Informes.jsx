@@ -2,7 +2,7 @@ import { useState } from "react";
 import { FileDown, FileSpreadsheet } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
 import { toast } from "sonner";
-import { api, eur, todayISO, monthRange, errMsg } from "@/lib/api";
+import { api, eur, todayISO, monthRange, errMsg, fdate } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -109,6 +109,51 @@ const M = (k) => [(r) => <Money v={r[k]} />, true, k];
 const res = ["Resultado", (r) => <Money v={r.resultado} className="font-semibold" />, true, "resultado"];
 const margen = ["Margen", (r) => pct(r.margen), true];
 
+function Iva({ p }) {
+  const [d] = useList(`/informes/iva?desde=${p.desde}&hasta=${p.hasta}`);
+  if (!d) return null;
+  const t = d.totales;
+  const R = ({ l, b, c, bold }) => (
+    <tr className={bold ? "font-semibold bg-slate-50" : ""}><Td>{l}</Td><Td right>{b === undefined ? "" : <Money v={b} />}</Td><Td right><Money v={c} /></Td></tr>
+  );
+  return (
+    <div className="grid lg:grid-cols-[1fr_380px] gap-4">
+      <Card title="Liquidación de IVA del periodo" action={<ExportBtns tipo="iva" {...p} />} testid="informe-iva">
+        <Table testid="iva-table">
+          <thead><tr><Th>Concepto</Th><Th right>Base</Th><Th right>Cuota</Th></tr></thead>
+          <tbody>
+            <tr><Td className="text-[11px] font-semibold uppercase text-slate-500">IVA devengado (repercutido)</Td><Td /><Td /></tr>
+            {d.repercutido.map((x) => <R key={x.clave} l={`Facturas emitidas al ${x.clave}`} b={x.base} c={x.cuota} />)}
+            {d.isp_recibidas.map((x) => <R key={x.clave + x.tipo_iva} l={`Autorepercusión inversión del sujeto pasivo (${x.tipo_iva} %)`} b={x.base} c={x.cuota} />)}
+            <R bold l="Total IVA devengado" c={t.total_devengado} />
+            <tr><Td className="text-[11px] font-semibold uppercase text-slate-500">IVA deducible (soportado)</Td><Td /><Td /></tr>
+            {d.deducible.map((x) => <R key={x.clave} l={`Facturas recibidas ${x.clave}`} b={x.base} c={x.cuota} />)}
+            <R bold l="Total IVA deducible" c={t.deducible} />
+          </tbody>
+        </Table>
+        <div className={`mt-4 rounded-md border p-3 flex justify-between items-center ${t.resultado > 0 ? "border-amber-300 bg-amber-50" : "border-emerald-300 bg-emerald-50"}`} data-testid="iva-resultado">
+          <span className="font-semibold text-[14px]">{t.resultado > 0 ? "Resultado: a ingresar" : t.resultado < 0 ? "Resultado: a compensar o devolver" : "Sin cuota"}</span>
+          <Money v={Math.abs(t.resultado)} className="text-[18px] font-semibold" testid="iva-resultado-importe" />
+        </div>
+        <p className="text-[11px] text-slate-500 mt-2">IVA soportado no deducible (es coste y no se recupera): {eur(t.no_deducible)}. Facturas emitidas: {d.num_emitidas} · recibidas/justificantes: {d.num_recibidas}. Las facturas anuladas no computan. Cálculo orientativo para preparar el modelo 303; revíselo con su asesor.</p>
+      </Card>
+      <div className="space-y-4">
+        <Card title="Detalle mensual" testid="iva-mensual">
+          <Table>
+            <thead><tr><Th>Mes</Th><Th right>Devengado</Th><Th right>Deducible</Th><Th right>Resultado</Th></tr></thead>
+            <tbody>{d.por_mes.map((m) => <tr key={m.mes}><Td>{m.mes.slice(5)}/{m.mes.slice(0, 4)}</Td><Td right><Money v={m.repercutido} /></Td><Td right><Money v={m.deducible} /></Td><Td right className="font-semibold"><Money v={m.resultado} /></Td></tr>)}</tbody>
+          </Table>
+        </Card>
+        {d.otras_emitidas.length > 0 && (
+          <Card title="Emitidas sin IVA repercutido">
+            {d.otras_emitidas.map((x) => <div key={x.clave} className="flex justify-between text-[13px] py-1"><span>{x.clave}</span><Money v={x.base} /></div>)}
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Mensual({ p }) {
   const [d] = useList(`/informes/mensual?desde=${p.desde}&hasta=${p.hasta}`);
   return (
@@ -176,7 +221,7 @@ export default function Informes() {
       <Tabs defaultValue="general">
         <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
           <TabsList className="flex-wrap h-auto">
-            {[["general", "General A–F"], ["trabajos", "Por trabajo"], ["lugares", "Por lugar"], ["clientes", "Por cliente"], ["servicios", "Por tipo de servicio"], ["mensual", "Mensual"], ["comparativa", "Comparativa"], ["otros", "Cobros y personal"]].map(([v, l]) => (
+            {[["general", "General A–F"], ["trabajos", "Por trabajo"], ["lugares", "Por lugar"], ["clientes", "Por cliente"], ["servicios", "Por tipo de servicio"], ["mensual", "Mensual"], ["emitidas", "Facturas emitidas"], ["recibidas", "Facturas recibidas"], ["iva", "IVA"], ["comparativa", "Comparativa"], ["otros", "Cobros y personal"]].map(([v, l]) => (
               <TabsTrigger key={v} value={v} data-testid={`inf-tab-${v}`}>{l}</TabsTrigger>
             ))}
           </TabsList>
@@ -188,6 +233,9 @@ export default function Informes() {
         <TabsContent value="clientes"><Rows tipo="clientes" p={p} title="Rentabilidad por cliente" testid="informe-clientes" cols={[["Cliente", (r) => r.cliente], ["Facturado", ...M("facturado")], ["Cobrado", ...M("cobrado")], ["Gastos directos", ...M("gastos")], ["Personal", ...M("personal")], res, margen]} /></TabsContent>
         <TabsContent value="servicios"><Rows tipo="servicios" p={p} title="Facturación por tipo de servicio (categoría del catálogo)" testid="informe-servicios" cols={[["Tipo de servicio", (r) => r.categoria], ["Líneas", (r) => r.lineas, true], ["Facturado (base)", ...M("facturado")]]} /></TabsContent>
         <TabsContent value="mensual"><Mensual p={p} /></TabsContent>
+        <TabsContent value="emitidas"><Rows tipo="emitidas" p={p} title="Libro de facturas emitidas" testid="informe-emitidas" cols={[["Número", (r) => <span className="font-mono text-[12px]">{r.numero}</span>], ["Fecha", (r) => fdate(r.fecha)], ["Cliente", (r) => r.cliente], ["NIF", (r) => r.nif], ["Tipo", (r) => <span className="text-[12px]">{r.tipo_factura}{r.rectifica ? ` rect. ${r.rectifica}` : ""} {r.estado === "anulada" && <StatusBadge s="anulada" />}</span>], ["Desglose IVA", (r) => <span className="text-[11px] text-slate-600">{r.desglose}</span>], ["Base", ...M("base")], ["Cuota IVA", ...M("cuota")], ["Total", ...M("total")]]} /></TabsContent>
+        <TabsContent value="recibidas"><Rows tipo="recibidas" p={p} title="Libro de facturas recibidas (gastos y justificantes)" testid="informe-recibidas" cols={[["Fecha", (r) => fdate(r.fecha)], ["Nº factura", (r) => r.justificante || "—"], ["Proveedor", (r) => r.proveedor || "—"], ["NIF", (r) => r.nif || "—"], ["Concepto", (r) => r.concepto], ["IVA", (r) => <span className="text-[12px]">{r.tratamiento}{r.ambito === "central" ? " · CENTRAL" : ""}</span>], ["Base", ...M("base")], ["Cuota", ...M("cuota")], ["Deducible", ...M("iva_deducible")], ["No deducible", ...M("iva_no_deducible")], ["Total", ...M("total")]]} /></TabsContent>
+        <TabsContent value="iva"><Iva p={p} /></TabsContent>
         <TabsContent value="comparativa"><Comparativa /></TabsContent>
         <TabsContent value="otros"><Otros p={p} /></TabsContent>
       </Tabs>

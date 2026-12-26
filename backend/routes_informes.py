@@ -1,4 +1,5 @@
 import io
+from calendar import monthrange
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from openpyxl import Workbook
@@ -215,6 +216,98 @@ async def inf_mensual(desde: str, hasta: str, user: dict = Depends(current_user)
 
 
 # ---------------- Exportación ----------------
+TRAT_LABEL = {"sujeto": "Sujeto", "exento": "Exento", "no_sujeto": "No sujeto", "isp": "Inv. sujeto pasivo", "sin_iva": "Sin IVA", "suplido": "Suplido"}
+
+
+def _clave(trat, tipo):
+    return f"{tipo:g} %" if trat == "sujeto" else TRAT_LABEL.get(trat, trat)
+
+
+@router.get("/emitidas")
+async def inf_emitidas(desde: str, hasta: str, user: dict = Depends(current_user)):
+    facts = await db.facturas.find({"estado": {"$in": ["emitida", "anulada"]}, "fecha": _rng(desde, hasta)}, {"_id": 0, "lineas": 0}).sort([("serie", 1), ("numero", 1)]).to_list(50000)
+    orig_ids = [f["factura_rectificada_id"] for f in facts if f.get("importe_rectificado") and f.get("factura_rectificada_id")]
+    originales = {o["id"]: o for o in await db.facturas.find({"id": {"$in": orig_ids}}, {"_id": 0, "id": 1, "desglose_iva": 1}).to_list(50000)}
+    filas, por_tipo = [], {}
+    tot = {"base": 0.0, "cuota": 0.0, "total": 0.0}
+    for f in facts:
+        cs = f.get("cliente_snapshot") or {}
+        anulada = f["estado"] == "anulada"
+        des = [dict(x) for x in f.get("desglose_iva") or []]
+        if not anulada and f.get("importe_rectificado"):
+            for x in (originales.get(f.get("factura_rectificada_id")) or {}).get("desglose_iva") or []:
+                des.append({**x, "base": -x["base"], "cuota": -x["cuota"]})
+        if not anulada:
+            for x in des:
+                k = (x["tratamiento_iva"], float(x.get("tipo_iva") or 0))
+                t = por_tipo.setdefault(k, {"clave": _clave(*k), "tratamiento_iva": k[0], "tipo_iva": k[1], "base": 0.0, "cuota": 0.0})
+                t["base"], t["cuota"] = r2(t["base"] + x["base"]), r2(t["cuota"] + x["cuota"])
+            ef_b, ef_c = r2(sum(x["base"] for x in des)), r2(sum(x["cuota"] for x in des))
+            tot["base"], tot["cuota"], tot["total"] = r2(tot["base"] + ef_b), r2(tot["cuota"] + ef_c), r2(tot["total"] + ef_b + ef_c)
+        filas.append({"id": f["id"], "numero": f["numero"], "fecha": f["fecha"], "cliente": cs.get("nombre"), "nif": cs.get("nif"),
+                      "clase": f.get("clase"), "tipo_factura": f.get("tipo_factura"), "rectifica": f.get("factura_rectificada_numero"),
+                      "sustitucion": bool(f.get("importe_rectificado")), "estado": f["estado"],
+                      "desglose": "; ".join(f"{_clave(x['tratamiento_iva'], float(x.get('tipo_iva') or 0))}: {eur(x['base'])} / {eur(x['cuota'])}" for x in f.get("desglose_iva") or []),
+                      "base": f["base_imponible"], "cuota": f["cuota_iva"], "total": f["total"]})
+    return {"filas": filas, "totales": tot, "por_tipo": sorted(por_tipo.values(), key=lambda x: (x["tratamiento_iva"] != "sujeto", -x["tipo_iva"])),
+            "num_facturas": len([x for x in filas if x["estado"] == "emitida"]), "num_anuladas": len([x for x in filas if x["estado"] == "anulada"])}
+
+
+@router.get("/recibidas")
+async def inf_recibidas(desde: str, hasta: str, user: dict = Depends(current_user)):
+    gastos = sorted(await _gastos(desde, hasta), key=lambda g: (g["fecha"], g.get("numero") or ""))
+    nifs = {p["id"]: p.get("nif") for p in await db.proveedores.find({}, {"_id": 0, "id": 1, "nif": 1}).to_list(20000)}
+    filas, por_tipo = [], {}
+    keys = ("base", "cuota", "iva_deducible", "iva_no_deducible", "total")
+    tot = {k: 0.0 for k in keys}
+    for g in gastos:
+        trat, tipo = g.get("tratamiento_iva") or "sujeto", float(g.get("tipo_iva") or 0)
+        filas.append({"id": g["id"], "numero": g.get("numero"), "fecha": g["fecha"], "justificante": g.get("numero_justificante"),
+                      "proveedor": g.get("proveedor_nombre"), "nif": nifs.get(g.get("proveedor_id")), "concepto": g.get("concepto"),
+                      "ambito": g.get("ambito"), "tratamiento": _clave(trat, tipo), "tratamiento_iva": trat, "tipo_iva": tipo,
+                      "estado_pago": g.get("estado_pago"), **{k: r2(g.get(k)) for k in keys}})
+        for k in keys:
+            tot[k] = r2(tot[k] + r2(g.get(k)))
+        t = por_tipo.setdefault((trat, tipo), {"clave": _clave(trat, tipo), "tratamiento_iva": trat, "tipo_iva": tipo, **{k: 0.0 for k in keys}})
+        for k in keys:
+            t[k] = r2(t[k] + r2(g.get(k)))
+    return {"filas": filas, "totales": tot, "por_tipo": sorted(por_tipo.values(), key=lambda x: (x["tratamiento_iva"] != "sujeto", -x["tipo_iva"]))}
+
+
+@router.get("/iva")
+async def inf_iva(desde: str, hasta: str, user: dict = Depends(current_user)):
+    em, rec = await inf_emitidas(desde, hasta, user=user), await inf_recibidas(desde, hasta, user=user)
+    repercutido = [x for x in em["por_tipo"] if x["tratamiento_iva"] == "sujeto"]
+    otras_emitidas = [x for x in em["por_tipo"] if x["tratamiento_iva"] != "sujeto"]
+    isp = [x for x in rec["por_tipo"] if x["tratamiento_iva"] == "isp"]
+    deducible = [{"clave": x["clave"], "base": x["base"] if x["iva_deducible"] else 0.0, "cuota": x["iva_deducible"]} for x in rec["por_tipo"]
+                 if x["tratamiento_iva"] in ("sujeto", "isp") and x["iva_deducible"]]
+    no_deducible = r2(sum(x["iva_no_deducible"] for x in rec["por_tipo"]))
+    t_rep = r2(sum(x["cuota"] for x in repercutido))
+    t_isp = r2(sum(x["cuota"] for x in isp))
+    t_ded = r2(sum(x["cuota"] for x in deducible))
+    resultado = r2(t_rep + t_isp - t_ded)
+    meses = {}
+    for f in em["filas"]:
+        if f["estado"] == "emitida":
+            meses.setdefault(f["fecha"][:7], {"mes": f["fecha"][:7], "repercutido": 0.0, "deducible": 0.0})
+    for g in rec["filas"]:
+        meses.setdefault(g["fecha"][:7], {"mes": g["fecha"][:7], "repercutido": 0.0, "deducible": 0.0})
+    for m in meses.values():
+        y, mm = map(int, m["mes"].split("-"))
+        fin = f"{m['mes']}-{monthrange(y, mm)[1]:02d}"
+        d0, d1 = max(desde, f"{m['mes']}-01"), min(hasta, fin)
+        e2, r2_ = await inf_emitidas(d0, d1, user=user), await inf_recibidas(d0, d1, user=user)
+        m["repercutido"] = r2(sum(x["cuota"] for x in e2["por_tipo"] if x["tratamiento_iva"] == "sujeto") + sum(x["cuota"] for x in r2_["por_tipo"] if x["tratamiento_iva"] == "isp"))
+        m["deducible"] = r2(sum(x["iva_deducible"] for x in r2_["por_tipo"]))
+        m["resultado"] = r2(m["repercutido"] - m["deducible"])
+    return {"repercutido": repercutido, "otras_emitidas": otras_emitidas, "isp_recibidas": isp, "deducible": deducible,
+            "totales": {"repercutido": t_rep, "isp_autorepercutido": t_isp, "total_devengado": r2(t_rep + t_isp), "deducible": t_ded,
+                        "no_deducible": no_deducible, "resultado": resultado},
+            "situacion": "a_ingresar" if resultado > 0 else ("a_compensar" if resultado < 0 else "sin_actividad"),
+            "por_mes": sorted(meses.values(), key=lambda x: x["mes"]), "num_emitidas": em["num_facturas"], "num_recibidas": len(rec["filas"])}
+
+
 def _pct(v):
     return "—" if v is None else f"{v:.1f} %".replace(".", ",")
 
@@ -276,11 +369,42 @@ def _sections(tipo: str, d: dict) -> list:
         return [("Resumen de personal", ["Concepto", "Importe"], res),
                 ("Coste por trabajador", ["Trabajador", "Ámbito", "Meses", "Salario", "Complementos", "Horas extra", "SS", "Coste total", "Imputado", "No imputado"], rows),
                 ("Distribución entre destinos", ["Destino", "Tipo", "Importe"], dest)]
+    if tipo == "emitidas":
+        rows = [[f["numero"], fecha(f["fecha"]), f["cliente"] or "", f["nif"] or "",
+                 (f"{f['tipo_factura']} rect. {f['rectifica']}" if f["rectifica"] else f["tipo_factura"] or "") + (" (ANULADA)" if f["estado"] == "anulada" else ""),
+                 f["desglose"], eur(f["base"]), eur(f["cuota"]), eur(f["total"])] for f in d["filas"]]
+        rows.append(["TOTAL", "", "", "", "", "", eur(d["totales"]["base"]), eur(d["totales"]["cuota"]), eur(d["totales"]["total"])])
+        res = [[x["clave"], eur(x["base"]), eur(x["cuota"])] for x in d["por_tipo"]] + [["TOTAL", eur(d["totales"]["base"]), eur(d["totales"]["cuota"])]]
+        return [("Libro registro de facturas emitidas", ["Número", "Fecha", "Cliente", "NIF", "Tipo", "Desglose IVA", "Base", "Cuota IVA", "Total"], rows),
+                ("Resumen por tipo de IVA (anuladas excluidas)", ["Tipo", "Base imponible", "Cuota"], res)]
+    if tipo == "recibidas":
+        k = ("base", "cuota", "iva_deducible", "iva_no_deducible", "total")
+        rows = [[fecha(g["fecha"]), g["justificante"] or "", g["proveedor"] or "", g["nif"] or "", g["concepto"] or "", g["tratamiento"], *money(k)(g)] for g in d["filas"]]
+        rows.append(["TOTAL", "", "", "", "", "", *money(k)(d["totales"])])
+        res = [[x["clave"], *money(k)(x)] for x in d["por_tipo"]] + [["TOTAL", *money(k)(d["totales"])]]
+        return [("Libro registro de facturas recibidas", ["Fecha", "Nº factura", "Proveedor", "NIF", "Concepto", "IVA", "Base", "Cuota", "Deducible", "No deducible", "Total"], rows),
+                ("Resumen por tipo de IVA", ["Tipo", "Base", "Cuota", "Deducible", "No deducible", "Total"], res)]
+    if tipo == "iva":
+        t = d["totales"]
+        rows = [["IVA DEVENGADO (repercutido)", "", ""]] + [[f"Facturas emitidas al {x['clave']}", eur(x["base"]), eur(x["cuota"])] for x in d["repercutido"]]
+        rows += [[f"Autorepercusión inversión sujeto pasivo ({x['tipo_iva']:g} %)", eur(x["base"]), eur(x["cuota"])] for x in d["isp_recibidas"]]
+        rows += [["Total IVA devengado", "", eur(t["total_devengado"])], ["IVA DEDUCIBLE (soportado)", "", ""]]
+        rows += [[f"Facturas recibidas {x['clave']}", eur(x["base"]), eur(x["cuota"])] for x in d["deducible"]]
+        rows += [["Total IVA deducible", "", eur(t["deducible"])],
+                 ["RESULTADO: " + ("A INGRESAR" if t["resultado"] > 0 else "A COMPENSAR / DEVOLVER" if t["resultado"] < 0 else "SIN CUOTA"), "", eur(t["resultado"])],
+                 ["IVA soportado no deducible (es coste, no se recupera)", "", eur(t["no_deducible"])]]
+        otras = [[x["clave"], eur(x["base"])] for x in d["otras_emitidas"]]
+        mes = [[f"{m['mes'][5:]}/{m['mes'][:4]}", eur(m["repercutido"]), eur(m["deducible"]), eur(m["resultado"])] for m in d["por_mes"]]
+        out = [("Liquidación de IVA del periodo", ["Concepto", "Base", "Cuota"], rows)]
+        if otras:
+            out.append(("Operaciones emitidas sin IVA repercutido", ["Tipo", "Base"], otras))
+        return out + [("Detalle mensual", ["Mes", "Devengado", "Deducible", "Resultado"], mes)]
     raise HTTPException(400, "Tipo de informe no válido")
 
 
 TITULOS = {"general": "Informe general de empresa", "trabajos": "Informe por trabajo", "lugares": "Informe por lugar de trabajo", "clientes": "Rentabilidad por cliente",
-           "servicios": "Rentabilidad por tipo de servicio", "mensual": "Resumen mensual", "cobros": "Cobros pendientes y antigüedad", "personal": "Informe de costes de personal"}
+           "servicios": "Rentabilidad por tipo de servicio", "mensual": "Resumen mensual", "cobros": "Cobros pendientes y antigüedad", "personal": "Informe de costes de personal",
+           "emitidas": "Libro de facturas emitidas", "recibidas": "Libro de facturas recibidas", "iva": "Resumen de IVA"}
 
 
 def _xlsx(titulo, sub, sections) -> bytes:
@@ -313,7 +437,7 @@ def _xlsx(titulo, sub, sections) -> bytes:
                 if isinstance(c.value, float):
                     c.number_format = '#,##0.00 "€"'
                     c.alignment = Alignment(horizontal="right")
-            if r and isinstance(r[0], str) and (r[0].startswith("TOTAL") or r[0][:2] in ("A.", "B.", "C.", "D.", "E.", "F.")):
+            if r and isinstance(r[0], str) and (r[0].startswith(("TOTAL", "Total", "RESULTADO", "IVA ")) or r[0][:2] in ("A.", "B.", "C.", "D.", "E.", "F.")):
                 for c in ws[ws.max_row]:
                     c.font = Font(bold=True)
     for col in ws.columns:
@@ -340,7 +464,7 @@ def _pdf(titulo, sub, sections, empresa) -> bytes:
         style = [("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("FONTSIZE", (0, 0), (-1, -1), 7.5), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eaedf2")),
                  ("ALIGN", (1, 0), (-1, -1), "RIGHT"), ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 1), (-1, -1), 0.25, colors.HexColor("#e2e8f0"))]
         for i, r in enumerate(rows, start=1):
-            if isinstance(r[0], str) and (r[0].startswith("TOTAL") or r[0][:2] in ("A.", "B.", "C.", "D.", "E.", "F.") or r[0].startswith("Total")):
+            if isinstance(r[0], str) and (r[0].startswith(("TOTAL", "Total", "RESULTADO", "IVA ")) or r[0][:2] in ("A.", "B.", "C.", "D.", "E.", "F.")):
                 style.append(("FONTNAME", (0, i), (-1, i), "Helvetica-Bold"))
         tbl.setStyle(TableStyle(style))
         story += [tbl, Spacer(1, 5 * mm)]
@@ -360,7 +484,8 @@ async def export(tipo: str, desde: str = "", hasta: str = "", formato: str = "pd
                 raise HTTPException(403, "No tiene permiso para ver datos salariales")
             d = await informe_personal(desde[:7], hasta[:7], user)
         else:
-            fn = {"general": inf_general, "trabajos": inf_trabajos, "lugares": inf_lugares, "clientes": inf_clientes, "servicios": inf_servicios, "mensual": inf_mensual}.get(tipo)
+            fn = {"general": inf_general, "trabajos": inf_trabajos, "lugares": inf_lugares, "clientes": inf_clientes, "servicios": inf_servicios, "mensual": inf_mensual,
+                  "emitidas": inf_emitidas, "recibidas": inf_recibidas, "iva": inf_iva}.get(tipo)
             if not fn:
                 raise HTTPException(400, "Tipo de informe no válido")
             d = await fn(desde, hasta, user=user) if tipo != "trabajos" else await fn(desde, hasta, "", user)
