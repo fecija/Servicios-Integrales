@@ -5,7 +5,8 @@ from core import db, new_id, now_iso, today, today_date, current_user, can_write
 router = APIRouter(prefix="/api")
 
 PRES_ESTADOS = ("en_preparacion", "presentado", "aprobado", "rechazado", "anulado")
-TRAB_ESTADOS = ("planificado", "en_curso", "finalizado", "cerrado", "anulado")
+TRAB_ESTADOS = ("planificado", "en_curso", "finalizado", "facturado", "cerrado", "anulado")
+TRAB_ACTIVOS = ("planificado", "en_curso", "finalizado")
 LINE_FIELDS = ("servicio_id", "codigo", "descripcion", "unidad", "cantidad", "precio", "descuento", "tipo_iva", "tratamiento_iva", "causa_exencion")
 
 
@@ -147,7 +148,9 @@ async def _new_trabajo(data: dict, user: dict) -> dict:
 
 @router.get("/trabajos")
 async def list_trabajos(estado: str = "", cliente_id: str = "", lugar_id: str = "", user: dict = Depends(current_user)):
-    f = {k: v for k, v in (("estado", estado), ("cliente_id", cliente_id), ("lugar_id", lugar_id)) if v}
+    f = {k: v for k, v in (("estado", estado), ("cliente_id", cliente_id), ("lugar_id", lugar_id)) if v and v != "todos"}
+    if estado == "activos":
+        f["estado"] = {"$in": list(TRAB_ACTIVOS)}
     from routes_personal import ensure_open_months
     await ensure_open_months()
     items = await db.trabajos.find(f, {"_id": 0}).sort("creado", -1).to_list(5000)
@@ -193,6 +196,26 @@ async def update_trabajo(tid: str, data: dict = Body(...), user: dict = Depends(
     await db.trabajos.update_one({"id": tid}, {"$set": upd})
     await audit(user, "modificacion", "trabajo", tid, t["referencia"])
     return await db.trabajos.find_one({"id": tid}, {"_id": 0})
+
+
+async def sync_estado_trabajo(tid: str | None, revertir: bool = True):
+    t = await db.trabajos.find_one({"id": tid}, {"_id": 0}) if tid else None
+    if not t or t["estado"] not in TRAB_ACTIVOS + ("facturado",):
+        return
+    e = await economia_trabajo(t)
+    if e["presupuestado"] > 0:
+        completo = e["facturado"] >= e["presupuestado"] - 0.01
+    else:
+        completo = e["facturado"] > 0 and await db.facturas.count_documents({"trabajo_id": tid, "estado": "emitida", "clase": {"$nin": ["parcial", "rectificativa"]}}) > 0
+    nuevo = "facturado" if completo and t["estado"] in TRAB_ACTIVOS else "finalizado" if revertir and not completo and t["estado"] == "facturado" else None
+    if nuevo:
+        await db.trabajos.update_one({"id": tid}, {"$set": {"estado": nuevo, "modificado": now_iso()}})
+        await audit({"id": "sistema", "username": "sistema"}, "cambio_estado", "trabajo", tid, f"{t['referencia']}: {t['estado']} → {nuevo} (facturado {e['facturado']} de {e['presupuestado']})")
+
+
+async def sync_trabajos_activos():
+    for t in await db.trabajos.find({"estado": {"$in": list(TRAB_ACTIVOS)}}, {"_id": 0, "id": 1}).to_list(10000):
+        await sync_estado_trabajo(t["id"], revertir=False)
 
 
 async def economia_trabajo(t: dict) -> dict:

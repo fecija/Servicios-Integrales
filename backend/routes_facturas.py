@@ -187,6 +187,8 @@ async def emitir(fid: str, data: dict = Body(default={}), user: dict = Depends(c
     if es_rect and f.get("factura_rectificada_id"):
         await db.facturas.update_one({"id": f["factura_rectificada_id"]}, {"$push": {"rectificada_por": {"id": fid, "numero": numero}}})
     await audit(user, "emision", "factura", fid, f"{numero} total {f['total']}")
+    from routes_docs import sync_estado_trabajo
+    await sync_estado_trabajo(f.get("trabajo_id"))
     return await get_factura(fid, user)
 
 
@@ -227,6 +229,8 @@ async def anular(fid: str, data: dict = Body(...), user: dict = Depends(can_writ
     await db.facturas.update_one({"id": fid}, {"$set": {"estado": "anulada", "anulacion": {"fecha": now_iso(), "motivo": data["motivo"],
                                                                                           "usuario": user["username"], "registro_id": reg["id"]}}})
     await audit(user, "anulacion", "factura", fid, f"{f['numero']}: {data['motivo']}")
+    from routes_docs import sync_estado_trabajo
+    await sync_estado_trabajo(f.get("trabajo_id"))
     return await get_factura(fid, user)
 
 

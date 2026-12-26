@@ -73,7 +73,8 @@ app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.envi
 
 @app.on_event("startup")
 async def startup():
-    app.state.tasks = [asyncio.create_task(ensure_indexes()), asyncio.create_task(routes_backup.auto_backup_loop())]
+    app.state.tasks = [asyncio.create_task(ensure_indexes()), asyncio.create_task(routes_backup.auto_backup_loop()),
+                       asyncio.create_task(routes_docs.sync_trabajos_activos())]
 
 
 @app.on_event("shutdown")

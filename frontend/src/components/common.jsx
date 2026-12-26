@@ -29,7 +29,7 @@ const STATUS = {
   rechazado: ["Rechazado", "error"], anulado: ["Anulado", "outline"], borrador: ["Borrador", "neutral"], emitida: ["Emitida", "success"],
   anulada: ["Anulada", "error"], cobrada: ["Cobrada", "success"], parcial: ["Parcial", "warning"], pendiente: ["Pendiente", "info"],
   vencida: ["Vencida", "error"], abono: ["Abono", "outline"], planificado: ["Planificado", "neutral"], en_curso: ["En curso", "info"],
-  finalizado: ["Finalizado", "success"], cerrado: ["Cerrado", "outline"], activo: ["Activo", "success"], suspendido: ["Suspendido", "warning"],
+  finalizado: ["Finalizado", "success"], facturado: ["Facturado", "neutral"], cerrado: ["Cerrado", "outline"], activo: ["Activo", "success"], suspendido: ["Suspendido", "warning"],
   finalizado_c: ["Finalizado", "outline"], pagado: ["Pagado", "success"], admin: ["Administrador", "info"], editor: ["Introducción de datos", "neutral"],
   consulta: ["Consulta", "outline"], rectificada: ["Rectificada", "warning"],
   explotacion: ["Explotación", "info"], central: ["CENTRAL", "warning"], exclusiva: ["Exclusiva", "success"], compartida: ["Compartida", "info"],

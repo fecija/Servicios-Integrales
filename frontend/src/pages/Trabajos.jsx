@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { PageHeader, Card, Field, NativeSelect, TextInput, StatusBadge, Money, Empty, Table, Th, Td, KV, useList } from "@/components/common";
 
-const EST = [{ v: "planificado", l: "Planificado" }, { v: "en_curso", l: "En curso" }, { v: "finalizado", l: "Finalizado" }, { v: "cerrado", l: "Cerrado" }, { v: "anulado", l: "Anulado" }];
+const EST = [{ v: "planificado", l: "Planificado" }, { v: "en_curso", l: "En curso" }, { v: "finalizado", l: "Finalizado" }, { v: "facturado", l: "Facturado" }, { v: "cerrado", l: "Cerrado" }, { v: "anulado", l: "Anulado" }];
 const TIPOS = [{ v: "puntual", l: "Trabajo puntual" }, { v: "obra", l: "Obra / reforma" }, { v: "instalacion", l: "Instalación" }, { v: "reparacion", l: "Reparación" }];
 
 function TrabajoForm({ form, setForm, clientes }) {
@@ -34,9 +34,11 @@ function TrabajoForm({ form, setForm, clientes }) {
   );
 }
 
+const FILTROS = [{ v: "activos", l: "Activos (en marcha)" }, ...EST, { v: "todos", l: "Todos" }];
+
 export function TrabajosList() {
-  const [estado, setEstado] = useState("");
-  const [items, reload] = useList(`/trabajos${estado ? `?estado=${estado}` : ""}`);
+  const [estado, setEstado] = useState("activos");
+  const [items, reload] = useList(`/trabajos?estado=${estado}`);
   const [clientes] = useList("/m/clientes");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({});
@@ -49,11 +51,11 @@ export function TrabajosList() {
   return (
     <div className="fade-in">
       <PageHeader title="Trabajos y obras" subtitle="Seguimiento económico de cada actividad">
-        <NativeSelect testid="trabajos-filter-estado" value={estado} onChange={setEstado} options={EST} placeholder="Todos los estados" className="w-44" />
+        <NativeSelect testid="trabajos-filter-estado" value={estado} onChange={setEstado} options={FILTROS} className="w-56" />
         {canWrite && <Button data-testid="trabajo-new-button" onClick={() => { setForm({ estado: "en_curso", tipo: "puntual", fecha_inicio: todayISO() }); setOpen(true); }} className="bg-[#1e3a5f] hover:bg-[#162c49] h-[34px]"><Plus /> Nuevo trabajo</Button>}
       </PageHeader>
       <Card>
-        {items && items.length === 0 ? <Empty /> : (
+        {items && items.length === 0 ? <Empty text={estado === "activos" ? "No hay trabajos en marcha. Los trabajos totalmente facturados se consultan en el filtro «Facturado» o «Todos»." : undefined} /> : (
           <Table testid="trabajos-table">
             <thead><tr><Th>Referencia</Th><Th>Cliente</Th><Th>Título</Th><Th>Estado</Th><Th right>Presupuestado</Th><Th right>Facturado</Th><Th right>Cobrado</Th><Th right>Gastos</Th><Th right>Resultado</Th></tr></thead>
             <tbody>
