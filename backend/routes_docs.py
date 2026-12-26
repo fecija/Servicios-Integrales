@@ -5,6 +5,7 @@ from core import db, new_id, now_iso, today, today_date, current_user, can_write
 router = APIRouter(prefix="/api")
 
 PRES_ESTADOS = ("en_preparacion", "presentado", "aprobado", "rechazado", "anulado")
+PRES_ESTADOS_LISTA = PRES_ESTADOS + ("facturado",)
 TRAB_ESTADOS = ("planificado", "en_curso", "finalizado", "facturado", "cerrado", "anulado")
 TRAB_ACTIVOS = ("planificado", "en_curso", "finalizado")
 LINE_FIELDS = ("servicio_id", "codigo", "descripcion", "unidad", "cantidad", "precio", "descuento", "tipo_iva", "tratamiento_iva", "causa_exencion")
@@ -42,8 +43,44 @@ async def get_presupuesto(pid: str, user: dict = Depends(current_user)):
     p = await db.presupuestos.find_one({"id": pid}, {"_id": 0})
     if not p:
         raise HTTPException(404, "No encontrado")
-    p["facturas"] = await db.facturas.find({"presupuesto_id": pid}, {"_id": 0, "id": 1, "numero": 1, "estado": 1, "total": 1, "fecha": 1}).to_list(100)
+    p["facturas"] = await db.facturas.find({"$or": _pres_fact_filter(p)}, {"_id": 0, "id": 1, "numero": 1, "estado": 1, "total": 1, "base_imponible": 1, "fecha": 1, "clase": 1}).to_list(100)
+    p["importe_facturado"] = await facturado_presupuesto(p)
     return p
+
+
+def _pres_fact_filter(p: dict) -> list:
+    f = [{"presupuesto_id": p["id"]}]
+    if p.get("trabajo_id"):
+        f.append({"trabajo_id": p["trabajo_id"]})
+    return f
+
+
+async def facturado_presupuesto(p: dict) -> float:
+    facts = await db.facturas.find({"estado": "emitida", "$or": _pres_fact_filter(p)}, {"_id": 0, "base_imponible": 1}).to_list(1000)
+    return r2(sum(f["base_imponible"] for f in facts))
+
+
+async def sync_estado_presupuesto(pid: str | None):
+    p = await db.presupuestos.find_one({"id": pid}, {"_id": 0}) if pid else None
+    if not p or p["estado"] not in ("aprobado", "facturado"):
+        return
+    fact = await facturado_presupuesto(p)
+    completo = fact > 0 and fact >= r2(p.get("base_imponible")) - 0.01
+    nuevo = "facturado" if completo and p["estado"] == "aprobado" else "aprobado" if not completo and p["estado"] == "facturado" else None
+    if nuevo:
+        hist = {"estado": nuevo, "fecha": now_iso(), "usuario": "sistema", "motivo": f"Facturado {fact:.2f} de {r2(p.get('base_imponible')):.2f}"}
+        await db.presupuestos.update_one({"id": pid}, {"$set": {"estado": nuevo, "modificado": now_iso()}, "$push": {"historial": hist}})
+        await audit({"id": "sistema", "username": "sistema"}, "cambio_estado", "presupuesto", pid, f"{p['numero']}: {p['estado']} → {nuevo}")
+
+
+async def sync_documentos_factura(f: dict):
+    await sync_estado_trabajo(f.get("trabajo_id"))
+    pids = {f.get("presupuesto_id")}
+    if f.get("trabajo_id"):
+        t = await db.trabajos.find_one({"id": f["trabajo_id"]}, {"_id": 0, "presupuesto_id": 1})
+        pids.add((t or {}).get("presupuesto_id"))
+    for pid in pids - {None}:
+        await sync_estado_presupuesto(pid)
 
 
 async def _pres_payload(data: dict) -> dict:
@@ -102,7 +139,7 @@ async def estado_presupuesto(pid: str, data: dict = Body(...), user: dict = Depe
 @router.post("/presupuestos/{pid}/convertir-trabajo")
 async def pres_to_trabajo(pid: str, user: dict = Depends(can_write)):
     p = await db.presupuestos.find_one({"id": pid}, {"_id": 0})
-    if not p or p["estado"] != "aprobado":
+    if not p or p["estado"] not in ("aprobado", "facturado"):
         raise HTTPException(400, "Solo un presupuesto aprobado puede convertirse en trabajo")
     if p.get("trabajo_id"):
         raise HTTPException(400, "Este presupuesto ya tiene un trabajo")
@@ -116,10 +153,18 @@ async def pres_to_trabajo(pid: str, user: dict = Depends(can_write)):
 
 
 @router.post("/presupuestos/{pid}/convertir-factura")
-async def pres_to_factura(pid: str, user: dict = Depends(can_write)):
+async def pres_to_factura(pid: str, data: dict = Body(default={}), user: dict = Depends(can_write)):
     p = await db.presupuestos.find_one({"id": pid}, {"_id": 0})
+    if p and p["estado"] == "facturado":
+        raise HTTPException(400, "Este presupuesto ya está facturado por completo. Consulte sus facturas en la ficha del presupuesto.")
     if not p or p["estado"] != "aprobado":
         raise HTTPException(400, "Solo un presupuesto aprobado puede facturarse")
+    borr = await db.facturas.find_one({"estado": "borrador", "$or": _pres_fact_filter(p)}, {"_id": 0, "id": 1})
+    if borr:
+        raise HTTPException(400, "Ya existe un borrador de factura de este presupuesto. Revíselo y emítalo desde Facturación en lugar de crear otro.")
+    fact = await facturado_presupuesto(p)
+    if fact > 0 and not data.get("confirmar"):
+        raise HTTPException(409, f"Este presupuesto ya tiene facturados {fact:.2f} € de {p['base_imponible']:.2f} € (base). ¿Crear otra factura con todas sus líneas?")
     from routes_facturas import crear_borrador
     return await crear_borrador({"clase": "trabajo", "cliente_id": p["cliente_id"], "lugar_id": p.get("lugar_id"),
                                  "presupuesto_id": pid, "trabajo_id": p.get("trabajo_id"), "lineas": p["lineas"],
@@ -219,6 +264,8 @@ async def sync_estado_trabajo(tid: str | None, revertir: bool = True):
 async def sync_trabajos_activos():
     for t in await db.trabajos.find({"estado": {"$in": list(TRAB_ACTIVOS)}}, {"_id": 0, "id": 1}).to_list(10000):
         await sync_estado_trabajo(t["id"], revertir=False)
+    for p in await db.presupuestos.find({"estado": "aprobado"}, {"_id": 0, "id": 1}).to_list(10000):
+        await sync_estado_presupuesto(p["id"])
 
 
 async def economia_trabajo(t: dict) -> dict:

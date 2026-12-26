@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Plus, FileDown, Send, Check, X, Ban, HardHat, Receipt, Save } from "lucide-react";
-import { api, errMsg, fdate, todayISO, openPdf } from "@/lib/api";
+import { api, errMsg, fdate, todayISO, openPdf, eur } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import LineEditor from "@/components/LineEditor";
 import { PageHeader, Card, Field, NativeSelect, TextInput, StatusBadge, Money, Empty, Table, Th, Td, useList } from "@/components/common";
 
-const ESTADOS = [["", "Todos"], ["en_preparacion", "En preparación"], ["presentado", "Presentado"], ["aprobado", "Aprobado"], ["rechazado", "Rechazado"], ["anulado", "Anulado"]];
+const ESTADOS = [["", "Todos"], ["en_preparacion", "En preparación"], ["presentado", "Presentado"], ["aprobado", "Aprobado (pendiente de facturar)"], ["facturado", "Facturado"], ["rechazado", "Rechazado"], ["anulado", "Anulado"]];
 
 export function PresupuestosList() {
   const [estado, setEstado] = useState("");
@@ -80,7 +80,10 @@ export function PresupuestoEditor() {
   const act = async (fn, msg) => { try { await fn(); toast.success(msg); load(); } catch (e) { toast.error(errMsg(e)); } };
   const estado = (s) => act(() => api.post(`/presupuestos/${id}/estado`, { estado: s }), "Estado actualizado");
   const toTrabajo = async () => { try { const r = await api.post(`/presupuestos/${id}/convertir-trabajo`); toast.success(`Trabajo ${r.data.referencia} creado`); nav(`/trabajos/${r.data.id}`); } catch (e) { toast.error(errMsg(e)); } };
-  const toFactura = async () => { try { const r = await api.post(`/presupuestos/${id}/convertir-factura`); toast.success("Borrador de factura creado"); nav(`/facturas/${r.data.id}`); } catch (e) { toast.error(errMsg(e)); } };
+  const toFactura = async (confirmar = false) => {
+    try { const r = await api.post(`/presupuestos/${id}/convertir-factura`, { confirmar }); toast.success("Borrador de factura creado"); nav(`/facturas/${r.data.id}`); }
+    catch (e) { if (e.response?.status === 409 && window.confirm(errMsg(e))) return toFactura(true); if (e.response?.status !== 409) toast.error(errMsg(e)); }
+  };
 
   return (
     <div className="fade-in space-y-4">
@@ -94,15 +97,16 @@ export function PresupuestoEditor() {
           </>
         )}
         {!isNew && canWrite && !p.trabajo_id && !["anulado"].includes(p.estado) && !(p.facturas || []).length && <Button variant="ghost" className="h-[34px]" data-testid="presupuesto-anular-button" onClick={() => estado("anulado")}><Ban /> Anular</Button>}
-        {!isNew && canWrite && p.estado === "aprobado" && !p.trabajo_id && <Button variant="outline" className="h-[34px]" data-testid="presupuesto-to-trabajo-button" onClick={toTrabajo}><HardHat /> Convertir en trabajo</Button>}
-        {!isNew && canWrite && p.estado === "aprobado" && <Button variant="outline" className="h-[34px]" data-testid="presupuesto-to-factura-button" onClick={toFactura}><Receipt /> Facturar</Button>}
+        {!isNew && canWrite && ["aprobado", "facturado"].includes(p.estado) && !p.trabajo_id && <Button variant="outline" className="h-[34px]" data-testid="presupuesto-to-trabajo-button" onClick={toTrabajo}><HardHat /> Convertir en trabajo</Button>}
+        {!isNew && canWrite && p.estado === "aprobado" && <Button variant="outline" className="h-[34px]" data-testid="presupuesto-to-factura-button" onClick={() => toFactura()}><Receipt /> Facturar</Button>}
         {editable && <Button data-testid="presupuesto-save-button" onClick={save} className="bg-[#1e3a5f] hover:bg-[#162c49] h-[34px]"><Save /> Guardar</Button>}
       </PageHeader>
 
       {!isNew && (p.trabajo_id || (p.facturas || []).length > 0) && (
         <div className="rounded-md border border-blue-200 bg-blue-50 px-4 py-2 text-[13px] text-blue-900 flex flex-wrap gap-4" data-testid="presupuesto-trazabilidad">
           {p.trabajo_id && <Link className="underline" to={`/trabajos/${p.trabajo_id}`}>Ver trabajo asociado</Link>}
-          {(p.facturas || []).map((f) => <Link key={f.id} className="underline" to={`/facturas/${f.id}`}>Factura {f.numero || "(borrador)"}</Link>)}
+          {(p.facturas || []).map((f) => <Link key={f.id} className="underline" to={`/facturas/${f.id}`}>Factura {f.numero || "(borrador)"}{f.estado === "anulada" ? " (anulada)" : ""}</Link>)}
+          <span className="ml-auto" data-testid="presupuesto-facturado">Facturado (base): <b>{eur(p.importe_facturado || 0)}</b> de {eur(p.base_imponible)}</span>
         </div>
       )}
 
