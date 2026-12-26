@@ -1,0 +1,26 @@
+{
+  "summary": "Tested the fix for 'invoiced trabajos must leave the Trabajos y obras list'. All backend tests ran in-process against the temp DB gi_tmp_trabajos_test, which was dropped afterwards; nothing was written to the preview. The frontend was tested with every /api call mocked. 7 of 8 backend scenarios pass: full invoice emitted -> trabajo becomes facturado, leaves estado=activos and shows in facturado, todos and the unfiltered list; convertir-trabajo then convertir-factura -> facturado; two 50% partial invoices (stays en_curso after the first, facturado after the second); annulling the invoice -> finalizado and back in activos; a total rectificativa -> finalizado; budget 0 (an ordinary invoice -> facturado, a partial alone stays active); manual cerrado/anulado never change; startup sync_trabajos_activos (fully invoiced -> facturado, under-invoiced unchanged). 1 edge case fails (see backend_issues). Frontend: the filter defaults to 'activos' and requests /api/trabajos?estado=activos; picking 'Todos' or 'Facturado' requests the matching estado; the Facturado badge shows; the empty-state message shows for activos.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/presupuestos/{id}/convertir-trabajo", "issue": "If the invoice from the approved presupuesto (convertir-factura) is emitted BEFORE converting it into a trabajo, convertir-trabajo links that invoice to the new trabajo (update_many trabajo_id) but never calls sync_estado_trabajo. The new trabajo is created en_curso although it is fully invoiced, and stays in the active list until the next backend restart (startup sync). Fix: after the facturas.update_many in pres_to_trabajo, call `await sync_estado_trabajo(t['id'])` and return the re-read trabajo."},
+      {"endpoint": "PUT /api/trabajos/{id}", "issue": "Changing importe_presupuestado (or manually setting estado) does not re-run sync_estado_trabajo, so lowering the budget to the amount already invoiced leaves the trabajo active. Consider calling sync after an update that changes importe_presupuestado."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_trabajos_facturado.py", "/app/test_reports/pytest/trabajos_facturado.xml"],
+  "action_items": [
+    "In routes_docs.pres_to_trabajo, call sync_estado_trabajo(t['id']) after linking existing invoices, so a trabajo created from an already fully invoiced presupuesto is born 'facturado'",
+    "Optional: call sync_estado_trabajo in update_trabajo when importe_presupuestado changes"
+  ],
+  "critical_code_review_comments": [
+    "sync_estado_trabajo calls economia_trabajo, which also aggregates gastos and personal. That is heavier than needed for the startup loop over all active trabajos, but acceptable at this data size.",
+    "Facturas.jsx, Gastos.jsx and Personal.jsx still use /trabajos without a filter, as intended, so expenses can still be linked to invoiced trabajos."
+  ],
+  "updated_files": ["/app/backend/tests/test_trabajos_facturado.py"],
+  "success_rate": {"backend": "87.5% (7/8)", "frontend": "100%"},
+  "seed_data_creation": "None in the real DB. The temp DB gi_tmp_trabajos_test is created and dropped by the test module. Customer DB test_database checked read-only through mongosh: T2026-0001 and T2026-0002 are still en_curso and there are 0 emitted invoices, so nothing was modified. I did not log in to the preview as the customer, so their own screen was not reproduced (it was mocked).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_trabajos_facturado.py -n 0 -v. The module sets DB_NAME and DATA_DIR before importing server and drops the temp DB in teardown. Never write to the preview: it holds the customer's real data. Frontend: mock **/api/** and set localStorage gi_token='fake'."
+}

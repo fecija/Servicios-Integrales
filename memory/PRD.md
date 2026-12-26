@@ -56,6 +56,11 @@ Gerente/administrador (todo), administrativo (introducción de datos), consulta 
 - Informes.jsx: pestañas Facturas emitidas, Facturas recibidas, IVA.
 - Verificado en base temporal (cálculos correctos, 6 exportaciones 200). Paquete Windows 1.0.2.
 
+## Implemented (2026-12-26) – Trabajos facturados salen de la lista activa
+- Nuevo estado de trabajo "facturado"; sync_estado_trabajo tras emitir/anular facturas, convertir presupuesto en trabajo y cambio de importe presupuestado; sincronización al arrancar.
+- Lista Trabajos y obras: filtro por defecto "Activos (en marcha)", además de cada estado y "Todos".
+- Testing iteración 3 (base temporal): 8/8 backend tras corregir 2 casos límite, frontend 100 %. Paquete Windows 1.0.3.
+
 ## Prioritized backlog
 - P0: Fase 3 Personal (fichas, costes, SS, asignación exclusiva/compartida/no imputada, cierre mensual, datos sensibles).
 - P0: Fase 4 Informes (trabajo, lugar, general A–F, personal, cobros, comparativas, PDF/Excel).

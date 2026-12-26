@@ -111,7 +111,8 @@ async def pres_to_trabajo(pid: str, user: dict = Depends(can_write)):
                             "presupuesto_id": pid, "presupuesto_numero": p["numero"], "tipo": "puntual"}, user)
     await db.presupuestos.update_one({"id": pid}, {"$set": {"trabajo_id": t["id"]}})
     await db.facturas.update_many({"presupuesto_id": pid, "trabajo_id": None}, {"$set": {"trabajo_id": t["id"]}})
-    return t
+    await sync_estado_trabajo(t["id"])
+    return await db.trabajos.find_one({"id": t["id"]}, {"_id": 0})
 
 
 @router.post("/presupuestos/{pid}/convertir-factura")
@@ -195,6 +196,8 @@ async def update_trabajo(tid: str, data: dict = Body(...), user: dict = Depends(
     upd["modificado"] = now_iso()
     await db.trabajos.update_one({"id": tid}, {"$set": upd})
     await audit(user, "modificacion", "trabajo", tid, t["referencia"])
+    if "importe_presupuestado" in upd and upd.get("estado", t["estado"]) == t["estado"]:
+        await sync_estado_trabajo(tid)
     return await db.trabajos.find_one({"id": tid}, {"_id": 0})
 
 
