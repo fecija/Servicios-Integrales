@@ -102,7 +102,13 @@ async def list_gastos(ambito: str = "", desde: str = "", hasta: str = "", trabaj
 async def create_gasto(data: dict = Body(...), user: dict = Depends(can_write)):
     g = await _payload(data)
     g.update({"id": new_id(), "adjuntos": [], "anulado": False, "creado": now_iso(), "modificado": now_iso(), "usuario": user["username"]})
+    if data.get("lectura"):
+        g["lectura"] = {k: data["lectura"].get(k) for k in ("origen", "archivo")}
     await db.gastos.insert_one(dict(g))
+    if data.get("archivo_id"):
+        from lectura_facturas import vincular_archivo
+        await vincular_archivo(data["archivo_id"], g["id"])
+        g = await db.gastos.find_one({"id": g["id"]}, {"_id": 0})
     await audit(user, "alta", "gasto", g["id"], f"{g['concepto']} {g['total']}")
     return g
 

@@ -87,7 +87,7 @@ if (Test-Path "$Destino\app\frontend") { Remove-Item "$Destino\app\frontend" -Re
 Copy-Item (Join-Path $Origen "app\backend") "$Destino\app\backend" -Recurse
 Copy-Item (Join-Path $Origen "app\frontend") "$Destino\app\frontend" -Recurse
 Copy-Item (Join-Path $Origen "scripts\*") "$Destino\scripts" -Recurse -Force
-Copy-Item (Join-Path $Origen "LEEME.txt"), (Join-Path $Origen "VERSION"), (Join-Path $Origen "requirements-local.txt") $Destino -Force
+Copy-Item (Join-Path $Origen "LEEME.txt"), (Join-Path $Origen "VERSION"), (Join-Path $Origen "requirements-local.txt"), (Join-Path $Origen "requirements-ia.txt") $Destino -Force
 
 if ($envBackup) {
     Set-Content -Path $envFile -Value $envBackup -NoNewline -Encoding ASCII
@@ -117,6 +117,11 @@ if (Test-Path $wheels) {
     & $vpy -m pip install --disable-pip-version-check -q -r "$Destino\requirements-local.txt"
 }
 if ($LASTEXITCODE -ne 0) { Fallo "No se pudieron instalar las librerías. Compruebe la conexión o use la carpeta requisitos\wheels." }
+# Componente opcional de lectura de facturas con IA (no impide la instalación si falla)
+if (Test-Path "$Destino\requirements-ia.txt") {
+    & $vpy -m pip install --disable-pip-version-check -q -r "$Destino\requirements-ia.txt" 2>$null
+    if ($LASTEXITCODE -ne 0) { Write-Host "  Aviso: no se instaló el componente de IA (requiere Internet). La lectura local de facturas funciona igualmente." -ForegroundColor Yellow }
+}
 
 # 6. Accesos directos
 Paso "Creando accesos directos"

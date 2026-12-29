@@ -42,6 +42,30 @@ function Series() {
   );
 }
 
+function LecturaIA() {
+  const [c, reload] = useList("/lectura/config");
+  const [clave, setClave] = useState("");
+  if (!c) return null;
+  const guardar = async (patch) => { try { await api.put("/lectura/config", { activa: c.activa, ...patch }); setClave(""); toast.success("Lectura de facturas actualizada"); reload(); } catch (err) { toast.error(errMsg(err)); } };
+  const estado = !c.libreria ? "Componente de IA no instalado en este equipo" : c.clave_configurada ? (c.origen_clave === "entorno" ? "Clave disponible en el sistema" : "Clave guardada en este equipo") : "Sin clave: solo lectura local (QR y PDF con texto)";
+  return (
+    <Card title="Lectura de facturas de proveedor">
+      <div className="space-y-2 text-[13px]" data-testid="config-lectura">
+        <label className="flex items-center gap-2"><input type="checkbox" data-testid="config-lectura-activa" checked={!!c.activa} onChange={(ev) => guardar({ activa: ev.target.checked })} /> Usar IA por Internet si la lectura local no basta</label>
+        <div className="text-[12px] text-slate-600" data-testid="config-lectura-estado">{estado}</div>
+        {c.origen_clave !== "entorno" && (
+          <div className="flex gap-2">
+            <TextInput type="password" autoComplete="off" data-testid="config-lectura-clave" placeholder="Clave universal (sk-emergent-…)" value={clave} onChange={(ev) => setClave(ev.target.value)} />
+            <Button size="sm" variant="outline" data-testid="config-lectura-guardar" disabled={!clave.trim()} onClick={() => guardar({ clave })}>Guardar</Button>
+          </div>
+        )}
+        {c.origen_clave === "configuracion" && <button className="text-[12px] text-red-700 underline" onClick={() => guardar({ borrar_clave: true })}>Eliminar la clave guardada</button>}
+        <p className="text-[11px] text-slate-500">Primero se intenta leer en el ordenador (QR VERI*FACTU y texto del PDF). Solo si faltan datos se envía la factura al servicio de IA. Nada se guarda sin su revisión.</p>
+      </div>
+    </Card>
+  );
+}
+
 export default function Configuracion() {
   const [e, setE] = useState(null);
   const [logoV, setLogoV] = useState(Date.now());
@@ -91,6 +115,7 @@ export default function Configuracion() {
               <div className="text-slate-500 text-[12px]">{e.sif_nombre} v{e.sif_version} · Instalación {e.sif_instalacion}</div>
             </div>
           </Card>
+          {isAdmin && <LecturaIA />}
         </div>
       </div>
       <Card title="Textos de los documentos">

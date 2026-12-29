@@ -25,7 +25,7 @@ mkdir -p "$OUT/app/backend" "$OUT/requisitos"
 cp -r "$TMP/front/build" "$OUT/app/frontend"
 (cd "$ROOT/backend" && cp *.py "$OUT/app/backend/")
 cp -r "$ROOT/installer/windows/scripts" "$OUT/scripts"
-cp "$ROOT/installer/windows/"{INSTALAR.bat,ACTUALIZAR.bat,LEEME.txt,VERSION,requirements-local.txt} "$OUT/"
+cp "$ROOT/installer/windows/"{INSTALAR.bat,ACTUALIZAR.bat,LEEME.txt,VERSION,requirements-local.txt,requirements-ia.txt} "$OUT/"
 printf 'Copie aqui, si quiere instalar sin Internet, los instaladores de Python 3.11 y MongoDB y la carpeta wheels.\r\n' > "$OUT/requisitos/LEEME.txt"
 
 python3 - "$OUT" <<'PY'
