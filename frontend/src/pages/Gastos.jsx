@@ -80,6 +80,7 @@ export default function GastosPage({ ambito = "explotacion" }) {
   const [lectura, setLectura] = useState(null);
   const [altaProv, setAltaProv] = useState(true);
   const [dividir, setDividir] = useState(true);
+  const [hechos, setHechos] = useState(0);
   const { canWrite } = useAuth();
   const [params, setParams] = useSearchParams();
   const catList = cats?.[ambito] || [];
@@ -89,7 +90,7 @@ export default function GastosPage({ ambito = "explotacion" }) {
     if (t && cats) { setG({ ...blank(), trabajo_id: t }); setOpen(true); setParams({}); }
     // eslint-disable-next-line
   }, [params, cats]);
-  const onLeida = (r) => { setLectura(r); setAltaProv(true); setDividir(true); setG(prefillDesdeLectura(r, blank())); setOpen(true); };
+  const onLeida = (r) => { setLectura(r); setAltaProv(true); setDividir(true); setHechos(0); setG(prefillDesdeLectura(r, blank())); setOpen(true); };
   const closeDialog = (v) => {
     if (!v && lectura && !g.id) api.delete(`/gastos/leer-factura/${lectura.archivo_id}`).catch(() => {});
     if (!v) setLectura(null);
@@ -104,17 +105,21 @@ export default function GastosPage({ ambito = "explotacion" }) {
         if (lectura && altaProv && !body.proveedor_id && d.proveedor_nombre) {
           const p = await api.post("/m/proveedores", { nombre: body.proveedor_nombre || d.proveedor_nombre, nif: d.proveedor_nif || "", direccion: d.proveedor_direccion || "" });
           body = { ...body, proveedor_id: p.data.id };
+          setG((prev) => ({ ...prev, proveedor_id: p.data.id }));
+          setAltaProv(false);
         }
         if (lectura) body.lectura = { origen: lectura.origen, archivo: lectura.nombre };
         const des = (d.desglose || []).filter((x) => x.base != null);
         if (lectura && dividir && des.length > 1) {
           for (const [i, x] of des.entries()) {
+            if (i < hechos) continue;
             await api.post("/gastos", { ...body, archivo_id: i === 0 ? body.archivo_id : undefined, total: Number(((x.base || 0) + (x.cuota || 0)).toFixed(2)),
               tipo_iva: Number(x.tipo_iva), tratamiento_iva: Number(x.tipo_iva) === 0 && d.exenta ? "exento" : body.tratamiento_iva, concepto: `${body.concepto} (IVA ${x.tipo_iva}%)` });
+            setHechos(i + 1);
           }
         } else await api.post("/gastos", body);
       }
-      toast.success("Gasto guardado"); setLectura(null); setOpen(false); reload();
+      toast.success("Gasto guardado"); setLectura(null); setHechos(0); setOpen(false); reload();
     } catch (e) { toast.error(errMsg(e)); }
   };
   const upload = async (gid, file) => {

@@ -73,6 +73,7 @@ export function LecturaPanel({ lectura, altaProv, setAltaProv, dividir, setDivid
         <div className="rounded border border-sky-200 bg-white p-2" data-testid="lectura-desglose">
           {des.map((x, i) => <div key={i} className="flex justify-between"><span>IVA {x.tipo_iva}%: base {eur(x.base)}</span><span>cuota {eur(x.cuota)} · total {eur((x.base || 0) + (x.cuota || 0))}</span></div>)}
           <label className="mt-1 flex items-center gap-2 font-medium"><input type="checkbox" data-testid="lectura-dividir" checked={dividir} onChange={(e) => setDividir(e.target.checked)} /> Registrar un gasto por cada tipo de IVA</label>
+          {dividir && <div className="mt-1 text-[11.5px] text-amber-900" data-testid="lectura-dividir-nota">Se guardarán los importes de este desglose (uno por tipo). El total y el tipo de IVA del formulario no se usarán; desmarque la casilla si prefiere un único gasto.</div>}
         </div>
       )}
     </div>

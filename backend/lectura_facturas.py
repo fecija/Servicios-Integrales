@@ -283,11 +283,10 @@ async def descartar_lectura(aid: str, user: dict = Depends(can_write)):
 
 
 async def vincular_archivo(aid: str, gid: str):
-    a = await db.archivos.find_one({"id": aid, "tipo": "adjunto_gasto"}, {"_id": 0, "id": 1, "nombre": 1, "data": 1, "gasto_id": 1})
+    a = await db.archivos.find_one({"id": aid, "tipo": "adjunto_gasto", "pendiente": True, "gasto_id": None}, {"_id": 0, "id": 1, "nombre": 1, "data": 1})
     if not a:
         return
-    if not a.get("gasto_id"):
-        await db.archivos.update_one({"id": aid}, {"$set": {"gasto_id": gid, "pendiente": False}})
+    await db.archivos.update_one({"id": aid}, {"$set": {"gasto_id": gid, "pendiente": False}})
     await db.gastos.update_one({"id": gid}, {"$push": {"adjuntos": {"id": aid, "nombre": a["nombre"], "tamano": len(a["data"])}}})
 
 

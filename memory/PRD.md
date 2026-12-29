@@ -66,6 +66,11 @@ Gerente/administrador (todo), administrativo (introducción de datos), consulta 
 - Protección contra doble facturación: bloquea facturar un presupuesto facturado o con borrador pendiente (trabajo/ordinaria/parcial con importe); pide confirmación si está facturado en parte.
 - Testing iteración 4: 12/12 backend (base temporal), frontend 100 %. Paquete Windows 1.0.4.
 
+## Implemented (2026-12-29) – Lectura de facturas de proveedor (opción C)
+- lectura_facturas.py: POST /api/gastos/leer-factura (QR VERI*FACTU con OpenCV, texto PDF con pypdf; IA Gemini gemini-3-flash-preview solo si faltan datos), archivo pendiente, aviso de duplicados, proveedor por NIF; DELETE pendiente; /api/lectura/config (activar IA, clave local).
+- Gastos: botón «Leer factura», panel de revisión, alta de proveedor, un gasto por tipo de IVA. Configuración: tarjeta de lectura.
+- Instalador: pypdf/opencv en requirements-local; requirements-ia.txt opcional. Paquete 1.0.5. Testing iteración 5: 9/9 backend, frontend 95 % (corregido duplicado de proveedor al reintentar).
+
 ## Prioritized backlog
 - P0: Fase 3 Personal (fichas, costes, SS, asignación exclusiva/compartida/no imputada, cierre mensual, datos sensibles).
 - P0: Fase 4 Informes (trabajo, lugar, general A–F, personal, cobros, comparativas, PDF/Excel).

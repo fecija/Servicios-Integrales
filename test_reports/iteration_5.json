@@ -1,0 +1,37 @@
+{
+  "summary": "Tested supplier invoice reading (lectura de facturas, option C mixed plus review before saving). Backend: 9 in-process pytest tests against the temp DB gi_tmp_lectura_t1, which was dropped afterwards; all 9 passed. That includes 2 real Gemini calls. Covered: text PDF giving origen texto with correct NIF, name, number, fecha, total and desglose; a multi-rate text PDF with the 'varios tipos' aviso; a QR PNG and a QR PDF giving origen qr with IA monkeypatched to fail, which proves IA is not called; HEIC returning 400; consulta getting 403 and editor 200; a known supplier giving proveedor_id and proveedor_nombre_registrado; the duplicate aviso 'Ya existe un gasto...'; POST /gastos with archivo_id linking the file (adjuntos, pendiente=False) and lectura filtered to origen and archivo; DELETE on a linked file doing nothing; DELETE on a pending file removing it; gasto create and edit without lectura; GET/PUT /lectura/config (admin only, origen_clave entorno); activa=false making a photo return origen ninguno with the aviso about IA being disabled; IA photo returning correct data; IA multi-IVA photo returning a desglose with bases. Frontend: every /api call was mocked with page.route; nothing was written to the preview DB. Verified: Gastos explotación Leer factura -> dialog 'Revisar factura leída' with the panel, origen, avisos, alta-proveedor checkbox, desglose and dividir, and a prefilled form. Save creates the proveedor and then 2 gastos (121 €/21% with archivo_id, 55 €/10%). Known supplier preselects gasto-proveedor and hides the checkbox. Ver archivo GETs /archivos/{id}. Cancel and Escape both DELETE the pending file. Nuevo gasto without lectura sends no archivo_id or lectura. CENTRAL page: title '· CENTRAL', origen ninguno with an empty total and concepto, and ambito central is sent. Configuración card: state text, the key input hidden for entorno, the toggle PUT, and with no key the input appears and saving PUTs the clave. One real bug was found in the frontend save flow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/gastos (vincular_archivo)", "issue": "An archivo_id that is already linked to gasto A can be passed when creating gasto B. B gets an adjuntos entry pointing to A's file, because there is no check for pendiente or gasto_id before the $push. Low risk, but the safer option is to only link when pendiente=True and gasto_id=None."},
+      {"endpoint": "POST /api/gastos/leer-factura", "issue": "Pending files are only removed when the user cancels or closes the dialog. If the browser is closed or the app crashes, archivos with pendiente=True stay in the DB and in backups. Consider removing pending files older than about 1 day at startup."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Gastos.jsx save() with lectura and altaProv", "issue": "If POST /gastos fails after the proveedor was created (for example a validation error 'Fecha y concepto son obligatorios', which is common with origen 'ninguno' because total and concepto are empty), clicking Guardar again creates the proveedor a second time. Reproduced with mocks: 2 POSTs to /m/proveedores. Fix: after the proveedor is created, store the id with setG({...g, proveedor_id}) and/or setAltaProv(false), or create the proveedor only after validating. The same retry problem exists in dividir mode: if the second POST fails, a retry creates the first gasto again.", "selector": "[data-testid='gasto-save-button']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Revisar factura leída with dividir checked", "issues": ["The gasto-calculo box and gasto-total/gasto-tipo-iva show one calculation, total 176 at 21% (base 145,45), but saving uses the desglose amounts instead. Edits the user makes to total or tipo are silently ignored. Consider disabling those fields or showing a note while 'Registrar un gasto por cada tipo de IVA' is checked."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_lectura_facturas.py", "/app/test_reports/pytest/pytest_lectura.xml"],
+  "action_items": [
+    "Gastos.jsx save(): stop the duplicate proveedor when Guardar is retried after a failed POST /gastos (keep the created proveedor_id in state or turn off altaProv), and avoid duplicate gastos when a dividir loop is retried.",
+    "Optional: vincular_archivo should only link files that are pending and unlinked.",
+    "Optional: clean up orphan pending archivos.",
+    "Optional UX: when dividir is active, disable or annotate the total and tipo_iva fields."
+  ],
+  "critical_code_review_comments": [
+    "lectura_facturas.leer_factura: the photo, PDF and QR flows and the IA fallback logic are correct. The key is never logged, and the empresa's own NIF is excluded from proveedor_nif.",
+    "In dividir mode, archivo_id is only sent with the first gasto, so the other gastos from the same invoice have no attachment. Acceptable, but users may expect all of them to have one.",
+    "GET /api/archivos/{id} has no per-file authorisation beyond being logged in. This was already the case before this feature."
+  ],
+  "updated_files": ["/app/backend/tests/test_lectura_facturas.py (new)"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "95% (all flows work; 1 retry bug causes a duplicate proveedor)"},
+  "seed_data_creation": "None in the real DB. Temp DB gi_tmp_lectura_t1 was created and dropped, and /tmp/gi_tmp_lectura_t1 was removed. The frontend was tested only with mocked /api.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_lectura_facturas.py -v -n 0. Set LECTURA_IA=0 to skip the 2 paid Gemini tests. If a run aborts during setup, the temp DB may remain: drop gi_tmp_lectura_t1 before rerunning, otherwise setup returns 400 'ya está configurada'. Users are created at /api/auth/usuarios and login is at /api/auth/login. For the frontend, mock **/api/** with page.route and set localStorage gi_token=fake."
+}
